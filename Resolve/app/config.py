@@ -48,15 +48,15 @@ class Settings:
     rerank_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
     ask_min_cosine: float = 0.20  # evidence gate for /ask (below -> refusal)
 
-    # LLM providers (all free tiers / local)
-    llm_provider: str = "gemini"  # gemini | groq | ollama | fake
-    llm_fallbacks: str = "groq,ollama"  # comma-separated, tried in order
+    # LLM providers (local-first; hosted free tiers are fallbacks)
+    llm_provider: str = "ollama"  # ollama | gemini | groq | fake
+    llm_fallbacks: str = "gemini,groq"  # comma-separated, tried in order
     gemini_api_key: str = ""
     gemini_model: str = "gemini-2.5-flash"
     groq_api_key: str = ""
     groq_model: str = "llama-3.3-70b-versatile"
     ollama_host: str = "http://localhost:11434"
-    ollama_model: str = "llama3.1:8b"
+    ollama_model: str = "gpt-oss:120b"
 
     # App security / limits
     api_key: str = ""  # RESOLVE_API_KEY; empty = auth disabled (dev mode)
@@ -96,14 +96,14 @@ class Settings:
                 "RERANK_MODEL", "cross-encoder/ms-marco-MiniLM-L-6-v2"
             ),
             ask_min_cosine=_env_float("ASK_MIN_COSINE", 0.20),
-            llm_provider=_env("LLM_PROVIDER", "gemini").lower(),
-            llm_fallbacks=_env("LLM_FALLBACKS", "groq,ollama"),
+            llm_provider=_env("LLM_PROVIDER", "ollama").lower(),
+            llm_fallbacks=_env("LLM_FALLBACKS", "gemini,groq"),
             gemini_api_key=_env("GEMINI_API_KEY"),
             gemini_model=_env("GEMINI_MODEL", "gemini-2.5-flash"),
             groq_api_key=_env("GROQ_API_KEY"),
             groq_model=_env("GROQ_MODEL", "llama-3.3-70b-versatile"),
             ollama_host=_env("OLLAMA_HOST", "http://localhost:11434"),
-            ollama_model=_env("OLLAMA_MODEL", "llama3.1:8b"),
+            ollama_model=_env("OLLAMA_MODEL", "gpt-oss:120b"),
             api_key=_env("RESOLVE_API_KEY"),
             rate_limit_per_min=_env_int("RATE_LIMIT_PER_MIN", 120),
             cache_enabled=_env_bool("CACHE_ENABLED", True),

@@ -35,9 +35,23 @@ def test_fallback_skips_unconfigured_primary():
     # gemini selected but no key -> must fall back to fake, not crash.
     settings = Settings(llm_provider="gemini", llm_fallbacks="fake",
                         gemini_api_key="", groq_api_key="")
-    text, used = generate_with_fallback(settings, "Say something [1] x\nhello world.")
+    text, used, latency_ms = generate_with_fallback(
+        settings, "Say something [1] x\nhello world.")
     assert used == "fake"
     assert text
+    assert isinstance(latency_ms, int) and latency_ms >= 0
+
+
+def test_local_engine_is_the_default_primary():
+    # Local-first: with no configuration at all, the chain leads with
+    # Ollama and keeps the hosted providers as fallbacks.
+    from app.providers.factory import provider_chain
+
+    settings = Settings(gemini_api_key="k", groq_api_key="k")
+    assert settings.llm_provider == "ollama"
+    assert settings.ollama_model == "gpt-oss:120b"
+    names = [p.name for p in provider_chain(settings)]
+    assert names == ["ollama", "gemini", "groq"]
 
 
 def test_all_providers_missing_gives_actionable_error():

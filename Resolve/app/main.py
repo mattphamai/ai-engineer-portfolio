@@ -232,6 +232,7 @@ def create_app(settings: Settings | None = None,
                 "answer": response.answer,
                 "refused": response.refused,
                 "provider": response.provider,
+                "latency_ms": response.latency_ms,
                 "citations": [
                     {"source": c.source, "chunk_id": c.chunk_id,
                      "snippet": c.snippet}

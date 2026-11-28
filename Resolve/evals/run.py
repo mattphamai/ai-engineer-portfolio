@@ -101,7 +101,7 @@ def main() -> int:
         judge_score = None
         if args.judge and not answer.refused and results:
             try:
-                verdict, _ = generate_with_fallback(
+                verdict, *_ = generate_with_fallback(
                     settings,
                     _JUDGE_PROMPT.format(source=results[0].chunk.text,
                                          answer=answer.answer),

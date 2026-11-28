@@ -1,6 +1,8 @@
 """Provider selection by name + ordered fallback generation."""
 from __future__ import annotations
 
+import time
+
 from app.config import Settings
 from app.logging_config import get_logger
 from app.providers.base import LLMProvider, ProviderError, ProviderNotConfigured
@@ -43,12 +45,15 @@ def provider_chain(settings: Settings) -> list[LLMProvider]:
 
 
 def generate_with_fallback(settings: Settings, prompt: str,
-                           system: str | None = None) -> tuple[str, str]:
-    """Try each provider in the chain; return (text, provider_name).
+                           system: str | None = None) -> tuple[str, str, int]:
+    """Try each provider in the chain; return (text, provider_name, latency_ms).
 
-    Unconfigured providers are skipped with a clear log line. If every
-    provider fails, raise ProviderNotConfigured/ProviderError explaining
-    exactly what to set — never an unhandled crash.
+    Latency is the wall-clock time of the successful provider call, so
+    callers can record what each engine actually costs per query (the
+    local engine vs the hosted fallbacks). Unconfigured providers are
+    skipped with a clear log line. If every provider fails, raise
+    ProviderNotConfigured/ProviderError explaining exactly what to
+    set — never an unhandled crash.
     """
     errors: list[str] = []
     for provider in provider_chain(settings):
@@ -58,7 +63,11 @@ def generate_with_fallback(settings: Settings, prompt: str,
             errors.append(msg)
             continue
         try:
-            return provider.generate(prompt, system=system), provider.name
+            started = time.perf_counter()
+            text = provider.generate(prompt, system=system)
+            latency_ms = round((time.perf_counter() - started) * 1000)
+            log.info("provider %s answered in %d ms", provider.name, latency_ms)
+            return text, provider.name, latency_ms
         except ProviderError as exc:
             log.warning("provider %s failed: %s", provider.name, exc)
             errors.append(f"{provider.name}: {exc}")

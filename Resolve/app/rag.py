@@ -43,6 +43,7 @@ class AskResponse:
     refused: bool
     citations: list[Citation] = field(default_factory=list)
     provider: str | None = None
+    latency_ms: int | None = None
 
 
 def build_prompt(question: str, results: list[SearchResult]) -> str:
@@ -93,7 +94,7 @@ def ask(question: str, searcher: HybridSearcher, settings: Settings,
             provider=None,
         )
     prompt = build_prompt(question, results)
-    answer_text, provider_name = generate_with_fallback(
+    answer_text, provider_name, latency_ms = generate_with_fallback(
         settings, prompt, system=_SYSTEM
     )
     return AskResponse(
@@ -102,4 +103,5 @@ def ask(question: str, searcher: HybridSearcher, settings: Settings,
         refused=False,
         citations=extract_citations(answer_text, results),
         provider=provider_name,
+        latency_ms=latency_ms,
     )

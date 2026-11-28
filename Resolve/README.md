@@ -129,6 +129,33 @@ you exactly what to set.
 harness — an extractive-QA baseline that answers from the sources with
 citations.)
 
+## Runs fully local — the 120B is the primary engine
+
+Resolve is local-first. The default primary provider is **Ollama
+running gpt-oss:120b on the host machine**; Gemini and Groq stay in
+the chain as fallbacks and are only called if the local engine is
+unreachable. With Ollama up, the whole system — RAG answers and the
+support-ops agent — runs offline at $0, and no question ever leaves
+the machine. Every answer records which provider produced it and how
+long it took (`latency_ms` in the `/ask` response), so the local
+engine's numbers sit next to the hosted numbers instead of being
+asserted.
+
+One-command demo (Ollama installed and the model pulled):
+
+```bash
+ollama pull gpt-oss:120b   # once
+docker compose up --build  # API on http://localhost:8000, docs at /docs
+```
+
+Then ask it something:
+
+```bash
+curl -s -X POST localhost:8000/ask -H 'Content-Type: application/json' \
+  -d '{"question": "How do I reset my password?"}'
+# -> { "answer": "...", "provider": "ollama", "latency_ms": ..., "citations": [...] }
+```
+
 ## Quickstart
 
 ### On a Mac (one command)

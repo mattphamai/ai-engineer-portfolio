@@ -1,6 +1,6 @@
 """Ollama — runs models locally on your machine. Fully free, no key, offline.
 
-Install from https://ollama.com, then `ollama pull llama3.1:8b`.
+Install from https://ollama.com, then `ollama pull gpt-oss:120b`.
 Docs: https://github.com/ollama/ollama/blob/main/docs/api.md
 """
 from __future__ import annotations
@@ -14,7 +14,9 @@ class OllamaProvider(LLMProvider):
     name = "ollama"
 
     def __init__(self, host: str = "http://localhost:11434",
-                 model: str = "llama3.1:8b", timeout: float = 120.0) -> None:
+                 model: str = "gpt-oss:120b", timeout: float = 300.0) -> None:
+        # 300s default: a 120B model's first call includes loading the
+        # weights into memory, which alone can take most of a minute.
         self.host = host.rstrip("/")
         self.model = model
         self.timeout = timeout
