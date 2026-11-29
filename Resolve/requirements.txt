@@ -16,6 +16,7 @@ sentence-transformers>=3.0,<4.0
 
 # MCP server (official Model Context Protocol Python package)
 mcp>=1.0,<2.0
+langgraph>=1.0,<2.0
 
 # Tracing (optional — lazily imported; Resolve runs fine without keys,
 # and app/tracing.py no-ops if the package or keys are absent)

@@ -77,6 +77,7 @@ class Settings:
     github_token: str = ""
     github_repo: str = ""  # "owner/repo" the agent files tickets into
     agent_dry_run: bool = True
+    agent_engine: str = "loop"  # loop (hand-rolled) | graph (LangGraph)
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -118,4 +119,5 @@ class Settings:
             github_token=_env("GITHUB_TOKEN"),
             github_repo=_env("GITHUB_REPO"),
             agent_dry_run=_env_bool("AGENT_DRY_RUN", True),
+            agent_engine=_env("AGENT_ENGINE", "loop").strip().lower(),
         )

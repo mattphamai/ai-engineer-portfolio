@@ -1,0 +1,131 @@
+"""The support-ops agent loop, rebuilt as a LangGraph state graph.
+
+    classify -> retrieve -> draft -> gate --(approved + evidence)--> act
+                                       \--(anything else)---------> END
+
+Piece 4: the same loop as app/agent/agent.py, expressed as an explicit
+graph instead of hand-rolled control flow. The step logic is NOT
+duplicated — every node delegates to the original SupportAgent's
+methods, so the two engines cannot drift apart in behavior; the graph
+only owns the routing. What the graph buys: the flow is data (nodes
+and edges you can draw, inspect, and rewire), the state is one typed
+object passed node to node, and branching (the approval gate, the
+no-evidence exit) is declared as conditional edges instead of ifs
+buried in a method.
+
+Select it with AGENT_ENGINE=graph (default stays AGENT_ENGINE=loop).
+Both engines return the same AgentResult and record the same steps.
+"""
+from __future__ import annotations
+
+import operator
+from typing import Annotated, TypedDict
+
+from langgraph.graph import END, START, StateGraph
+
+from app.agent.agent import AgentResult, SupportAgent
+from app.agent.github_client import GitHubIssuesClient
+from app.config import Settings
+from app.retrieval.search import HybridSearcher
+
+
+class TicketState(TypedDict, total=False):
+    title: str
+    body: str
+    approve: bool
+    steps: Annotated[list[str], operator.add]
+    category: str
+    priority: str
+    results: list          # kept SearchResults (above the evidence floor)
+    draft: str
+    sources: list[str]
+    status: str
+    action: dict | None
+
+
+class LangGraphAgent:
+    """Drop-in twin of SupportAgent, driven by a compiled StateGraph."""
+
+    def __init__(self, searcher: HybridSearcher, settings: Settings,
+                 github: GitHubIssuesClient | None = None) -> None:
+        # The hand-rolled agent does the actual step work; the graph
+        # only routes between its methods.
+        self._impl = SupportAgent(searcher=searcher, settings=settings,
+                                  github=github)
+        self.settings = settings
+        self.graph = self._build_graph()
+
+    # -- nodes (each returns a partial state update) ----------------------
+    def _classify_node(self, state: TicketState) -> dict:
+        steps: list[str] = []
+        category, priority = self._impl._classify(
+            state["title"], state["body"], steps)
+        return {"category": category, "priority": priority, "steps": steps}
+
+    def _retrieve_node(self, state: TicketState) -> dict:
+        steps: list[str] = []
+        results = self._impl._retrieve(state["title"], state["body"], steps)
+        return {"results": results,
+                "sources": [r.chunk.source for r in results],
+                "steps": steps}
+
+    def _draft_node(self, state: TicketState) -> dict:
+        steps: list[str] = []
+        draft = self._impl._draft(state["title"], state["body"],
+                                  state["results"], steps)
+        return {"draft": draft, "steps": steps}
+
+    def _gate_node(self, state: TicketState) -> dict:
+        if not state["results"]:
+            return {"status": "no_evidence", "action": None}
+        if not state["approve"]:
+            return {"status": "awaiting_approval", "action": None,
+                    "steps": ["approval gate: NOT approved — no action taken"]}
+        return {"status": "approved",
+                "steps": ["approval gate: approved by human — acting"]}
+
+    def _act_node(self, state: TicketState) -> dict:
+        issue_title = f"[{state['category']}/{state['priority']}] {state['title']}"
+        action = self._impl.github.create_issue(
+            title=issue_title, body=state["draft"],
+            labels=[state["category"], f"priority:{state['priority']}"],
+        )
+        return {"status": "acted", "action": action,
+                "steps": [f"act: create_issue (dry_run={action.get('dry_run')})"]}
+
+    # -- routing ------------------------------------------------------------
+    @staticmethod
+    def _after_gate(state: TicketState) -> str:
+        return "act" if state["status"] == "approved" else END
+
+    def _build_graph(self):
+        builder = StateGraph(TicketState)
+        builder.add_node("classify", self._classify_node)
+        builder.add_node("retrieve", self._retrieve_node)
+        builder.add_node("draft", self._draft_node)
+        builder.add_node("gate", self._gate_node)
+        builder.add_node("act", self._act_node)
+        builder.add_edge(START, "classify")
+        builder.add_edge("classify", "retrieve")
+        builder.add_edge("retrieve", "draft")
+        builder.add_edge("draft", "gate")
+        builder.add_conditional_edges("gate", self._after_gate,
+                                      {"act": "act", END: END})
+        builder.add_edge("act", END)
+        return builder.compile()
+
+    # -- public API (identical shape to SupportAgent.process_ticket) -------
+    def process_ticket(self, title: str, body: str = "",
+                       approve: bool = False) -> AgentResult:
+        final = self.graph.invoke({
+            "title": title, "body": body, "approve": approve, "steps": [],
+        })
+        return AgentResult(
+            category=final["category"],
+            priority=final["priority"],
+            draft=final["draft"],
+            sources=final.get("sources", []),
+            status=final["status"],
+            action=final.get("action"),
+            steps=final.get("steps", []),
+        )

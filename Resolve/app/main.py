@@ -94,7 +94,11 @@ def create_app(settings: Settings | None = None,
         rerank_enabled=settings.rerank_enabled,
         rerank_model=settings.rerank_model,
     )
-    agent = SupportAgent(searcher=searcher, settings=settings)
+    if settings.agent_engine == "graph":
+        from app.agent.graph_agent import LangGraphAgent
+        agent = LangGraphAgent(searcher=searcher, settings=settings)
+    else:
+        agent = SupportAgent(searcher=searcher, settings=settings)
     require_key = make_api_key_dependency(settings)
     answer_cache = AnswerCache(
         ttl_seconds=settings.cache_ttl_seconds,

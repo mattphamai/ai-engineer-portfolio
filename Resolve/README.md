@@ -78,6 +78,12 @@ layer runs, is tested offline, and can be explained end to end.
 - Its "hands" are the GitHub Issues API, **dry-run by default**: actions
   are recorded, not sent. Going live requires `GITHUB_TOKEN` +
   `GITHUB_REPO` + `AGENT_DRY_RUN=false`.
+- **Two engines, one behavior.** The loop ships in two forms:
+  hand-rolled (`app/agent/agent.py`) and a **LangGraph** state graph
+  (`app/agent/graph_agent.py`) whose nodes delegate to the same step
+  logic, so the two cannot drift apart. A parity test runs both engines
+  on the same ticket and requires identical category, sources, draft,
+  and status. Switch with `AGENT_ENGINE=loop|graph`.
 - The same capabilities are exposed to any MCP client by the **MCP
   server** (`mcp_server/`, official `mcp` Python package, stdio):
   `search_kb` and `get_ticket_draft` tools.
@@ -155,6 +161,47 @@ curl -s -X POST localhost:8000/ask -H 'Content-Type: application/json' \
   -d '{"question": "How do I reset my password?"}'
 # -> { "answer": "...", "provider": "ollama", "latency_ms": ..., "citations": [...] }
 ```
+
+## Benchmark — local 120B vs hosted (measured, not asserted)
+
+The 40-question golden dataset, graded on the **real** embedding model
+and the **real** Postgres/pgvector store, once per engine. Faithfulness
+is graded twice: by the homegrown harness (keyword coverage plus an
+LLM judge, always the opposing engine so nothing grades itself) and by
+**DeepEval**'s FaithfulnessMetric on the same answers.
+
+<!-- BENCHMARK:START -->
+_Not run yet — this section is filled in by the benchmark run._
+<!-- BENCHMARK:END -->
+
+Reproduce it:
+
+```bash
+python -m evals.run --real --provider ollama --judge --out evals/results-local.json
+python -m evals.run --real --provider gemini --judge --out evals/results-hosted.json
+python -m evals.table evals/results-local.json evals/results-hosted.json
+python -m evals.deepeval_run --real --provider ollama   # separate .venv-deepeval
+```
+
+## Web front end (`frontend/`)
+
+A small **TypeScript + React** console (Vite) over the same API — the
+demand signal from postings that pair the AI work with a web UI:
+
+- **Ask panel** — chat with the knowledge base; every answer shows its
+  citations, the engine that answered, and its latency.
+- **Ticket panel** — run the support-ops agent from the browser; the
+  approval gate is a checkbox, and the run trace (classify, retrieve,
+  draft, gate, act) renders under the result.
+
+```bash
+cd frontend && npm install
+npm run dev        # http://localhost:5173 — dev server proxies the API
+npm run build      # production build; set VITE_API_BASE to the API origin
+```
+
+The API allows the local front-end origins via CORS middleware
+(`app/main.py`); in dev the Vite proxy makes even that unnecessary.
 
 ## Quickstart
 
