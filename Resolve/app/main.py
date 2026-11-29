@@ -16,6 +16,7 @@ import os
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Response
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from app import rag
@@ -120,6 +121,15 @@ def create_app(settings: Settings | None = None,
                   version="1.0.0", lifespan=lifespan)
     app.add_middleware(RateLimitMiddleware,
                        limit_per_min=settings.rate_limit_per_min)
+    # The Piece 5 web front end (frontend/, Vite dev server or a static
+    # build) runs on its own origin and calls this API from the browser.
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["http://localhost:5173", "http://127.0.0.1:5173",
+                       "http://localhost:4173", "http://127.0.0.1:4173"],
+        allow_methods=["GET", "POST"],
+        allow_headers=["*"],
+    )
     app.state.settings = settings
     app.state.store = store
     app.state.searcher = searcher
