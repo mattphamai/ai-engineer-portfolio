@@ -34,9 +34,13 @@ class GeminiProvider(LLMProvider):
             payload["systemInstruction"] = {"parts": [{"text": system}]}
         url = f"{_API_ROOT}/{self.model}:generateContent"
         try:
+            # The key travels in a header, NEVER in the URL: error
+            # messages quote URLs, and a key in a URL ends up in logs
+            # and reports. (This also matches what the newer AQ.-format
+            # AI Studio keys expect.)
             resp = httpx.post(
                 url,
-                params={"key": self.api_key},
+                headers={"x-goog-api-key": self.api_key},
                 json=payload,
                 timeout=self.timeout,
             )
