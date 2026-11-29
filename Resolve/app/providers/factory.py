@@ -6,6 +6,7 @@ import time
 from app.config import Settings
 from app.logging_config import get_logger
 from app.providers.base import LLMProvider, ProviderError, ProviderNotConfigured
+from app.providers.bedrock import BedrockProvider
 from app.providers.fake import FakeProvider
 from app.providers.gemini import GeminiProvider
 from app.providers.groq import GroqProvider
@@ -23,10 +24,16 @@ def get_provider(name: str, settings: Settings) -> LLMProvider:
         return GroqProvider(settings.groq_api_key, settings.groq_model)
     if key == "ollama":
         return OllamaProvider(settings.ollama_host, settings.ollama_model)
+    if key == "bedrock":
+        return BedrockProvider(
+            settings.aws_access_key_id, settings.aws_secret_access_key,
+            region=settings.aws_region, model=settings.bedrock_model,
+            session_token=settings.aws_session_token)
     if key == "fake":
         return FakeProvider()
     raise ValueError(
-        f"Unknown LLM provider '{name}'. Valid: gemini, groq, ollama, fake."
+        f"Unknown LLM provider '{name}'. "
+        "Valid: gemini, groq, ollama, bedrock, fake."
     )
 
 

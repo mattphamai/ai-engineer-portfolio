@@ -116,7 +116,7 @@ layer runs, is tested offline, and can be explained end to end.
 - Already in place from earlier layers: API-key auth, per-IP rate
   limiting, structured JSON logging, Docker + docker-compose.
 
-## The $0 LLM stack — three free providers, one interface
+## The $0 LLM stack — three free providers, one interface, one cloud adapter
 
 All LLM access goes through a provider abstraction
 (`app/providers/`): one `generate()` interface, plain httpx REST calls,
@@ -130,6 +130,7 @@ you exactly what to set.
 | **Gemini** (AI Studio) | Free tier, **no card** | https://aistudio.google.com/apikey | Smartest free answers, 1M context |
 | **Groq** | Free tier, **no card** | https://console.groq.com/keys | Extremely fast; agent loops |
 | **Ollama** | Free, local, **no key** | https://ollama.com | Private, offline, no quotas |
+| **AWS Bedrock** | Pay per token (fractions of a cent) | AWS account | The cloud path: Converse API, SigV4-signed REST, no SDK (Piece 6) |
 
 (Plus a deterministic fake provider used by tests and the offline eval
 harness — an extractive-QA baseline that answers from the sources with
@@ -226,6 +227,20 @@ npm run build      # production build; set VITE_API_BASE to the API origin
 
 The API allows the local front-end origins via CORS middleware
 (`app/main.py`); in dev the Vite proxy makes even that unnecessary.
+
+## Cloud & Kubernetes (Piece 6)
+
+- **AWS Bedrock provider** (`app/providers/bedrock.py`): the Converse
+  API behind the same provider interface, requests signed with a
+  hand-rolled, stdlib-only SigV4 signer — unit-tested against a
+  known-answer signature cross-verified with AWS's own botocore.
+  Select it with `LLM_PROVIDER=bedrock`.
+- **AWS deployment runbook** (`docs/deploy-aws.md`): one real
+  deployment on a free-tier EC2 instance whose IAM role lends it
+  Bedrock credentials — no keys stored on the box — with teardown.
+- **Kubernetes manifests** (`k8s/`): the same app + pgvector database
+  as namespaced Deployments/Services with probes and a PVC, applied
+  with `kubectl apply -k k8s` and proven on a local kind cluster.
 
 ## Quickstart
 

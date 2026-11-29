@@ -52,7 +52,7 @@ class Settings:
     llm_provider: str = "ollama"  # ollama | gemini | groq | fake
     llm_fallbacks: str = "gemini,groq"  # comma-separated, tried in order
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.8-flash"
     groq_api_key: str = ""
     groq_model: str = "llama-3.3-70b-versatile"
     ollama_host: str = "http://localhost:11434"
@@ -78,6 +78,11 @@ class Settings:
     github_repo: str = ""  # "owner/repo" the agent files tickets into
     agent_dry_run: bool = True
     agent_engine: str = "loop"  # loop (hand-rolled) | graph (LangGraph)
+    aws_access_key_id: str = ""
+    aws_secret_access_key: str = ""
+    aws_session_token: str = ""
+    aws_region: str = "us-east-1"
+    bedrock_model: str = "amazon.nova-lite-v1:0"
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -100,7 +105,7 @@ class Settings:
             llm_provider=_env("LLM_PROVIDER", "ollama").lower(),
             llm_fallbacks=_env("LLM_FALLBACKS", "gemini,groq"),
             gemini_api_key=_env("GEMINI_API_KEY"),
-            gemini_model=_env("GEMINI_MODEL", "gemini-2.5-flash"),
+            gemini_model=_env("GEMINI_MODEL", "gemini-3.8-flash"),
             groq_api_key=_env("GROQ_API_KEY"),
             groq_model=_env("GROQ_MODEL", "llama-3.3-70b-versatile"),
             ollama_host=_env("OLLAMA_HOST", "http://localhost:11434"),
@@ -120,4 +125,9 @@ class Settings:
             github_repo=_env("GITHUB_REPO"),
             agent_dry_run=_env_bool("AGENT_DRY_RUN", True),
             agent_engine=_env("AGENT_ENGINE", "loop").strip().lower(),
+            aws_access_key_id=_env("AWS_ACCESS_KEY_ID"),
+            aws_secret_access_key=_env("AWS_SECRET_ACCESS_KEY"),
+            aws_session_token=_env("AWS_SESSION_TOKEN"),
+            aws_region=_env("AWS_REGION", "us-east-1"),
+            bedrock_model=_env("BEDROCK_MODEL", "amazon.nova-lite-v1:0"),
         )
