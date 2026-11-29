@@ -1,0 +1,855 @@
+{
+  "provider": "gemini",
+  "judge_provider": "ollama",
+  "real_store": true,
+  "store": "PostgresStore",
+  "embedder": "SentenceTransformerEmbedder",
+  "n": 40,
+  "recall@5": 1.0,
+  "mrr": 0.988,
+  "faithfulness_keywords": 0.0,
+  "judge_faithfulness": null,
+  "avg_latency_ms": null,
+  "items": [
+    {
+      "question": "How do I reset my password if I forgot it?",
+      "expected_sources": [
+        "password-reset.md"
+      ],
+      "retrieved_sources": [
+        "password-reset.md",
+        "password-reset.md",
+        "password-reset.md",
+        "delete-account.md",
+        "delete-account.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": true,
+      "latency_ms": null,
+      "answer": "",
+      "error": "No LLM provider is available. Tried: gemini: Gemini request failed: Server error '503 Service Unavailable' for url 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateCon"
+    },
+    {
+      "question": "My password reset link expired, how long are reset links valid?",
+      "expected_sources": [
+        "password-reset.md"
+      ],
+      "retrieved_sources": [
+        "password-reset.md",
+        "password-reset.md",
+        "password-reset.md",
+        "delete-account.md",
+        "refunds.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": true,
+      "latency_ms": null,
+      "answer": "",
+      "error": "No LLM provider is available. Tried: gemini: Gemini request failed: The read operation timed out. Set GEMINI_API_KEY or GROQ_API_KEY (both free, no credit card) or run Ollama locally \u2014 see .env.exampl"
+    },
+    {
+      "question": "My account is locked after too many failed sign in attempts, what do I do?",
+      "expected_sources": [
+        "password-reset.md"
+      ],
+      "retrieved_sources": [
+        "password-reset.md",
+        "password-reset.md",
+        "api-keys.md",
+        "delete-account.md",
+        "service-status-and-outages.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": true,
+      "latency_ms": null,
+      "answer": "",
+      "error": "No LLM provider is available. Tried: gemini: Gemini request failed: Server error '503 Service Unavailable' for url 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateCon"
+    },
+    {
+      "question": "Where can I download my invoices and receipts?",
+      "expected_sources": [
+        "billing-and-invoices.md"
+      ],
+      "retrieved_sources": [
+        "billing-and-invoices.md",
+        "billing-and-invoices.md",
+        "billing-and-invoices.md",
+        "delete-account.md",
+        "refunds.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": true,
+      "latency_ms": null,
+      "answer": "",
+      "error": "No LLM provider is available. Tried: gemini: Gemini request failed: The read operation timed out. Set GEMINI_API_KEY or GROQ_API_KEY (both free, no credit card) or run Ollama locally \u2014 see .env.exampl"
+    },
+    {
+      "question": "My payment failed, how long is the grace period before my account is downgraded?",
+      "expected_sources": [
+        "billing-and-invoices.md"
+      ],
+      "retrieved_sources": [
+        "billing-and-invoices.md",
+        "refunds.md",
+        "delete-account.md",
+        "refunds.md",
+        "plans-and-plan-changes.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": true,
+      "latency_ms": null,
+      "answer": "",
+      "error": "No LLM provider is available. Tried: gemini: Gemini request failed: The read operation timed out. Set GEMINI_API_KEY or GROQ_API_KEY (both free, no credit card) or run Ollama locally \u2014 see .env.exampl"
+    },
+    {
+      "question": "How do I update the credit card on my account?",
+      "expected_sources": [
+        "billing-and-invoices.md"
+      ],
+      "retrieved_sources": [
+        "billing-and-invoices.md",
+        "billing-and-invoices.md",
+        "password-reset.md",
+        "password-reset.md",
+        "delete-account.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": true,
+      "latency_ms": null,
+      "answer": "",
+      "error": "No LLM provider is available. Tried: gemini: Gemini request failed: Server error '503 Service Unavailable' for url 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateCon"
+    },
+    {
+      "question": "Can I get a refund on my monthly plan and within how many days?",
+      "expected_sources": [
+        "refunds.md"
+      ],
+      "retrieved_sources": [
+        "refunds.md",
+        "refunds.md",
+        "service-status-and-outages.md",
+        "shipping-and-delivery.md",
+        "plans-and-plan-changes.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": true,
+      "latency_ms": null,
+      "answer": "",
+      "error": "No LLM provider is available. Tried: gemini: Gemini request failed: Server error '503 Service Unavailable' for url 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateCon"
+    },
+    {
+      "question": "How long do refunds take to appear on my statement?",
+      "expected_sources": [
+        "refunds.md"
+      ],
+      "retrieved_sources": [
+        "refunds.md",
+        "refunds.md",
+        "delete-account.md",
+        "shipping-and-delivery.md",
+        "shipping-and-delivery.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": true,
+      "latency_ms": null,
+      "answer": "",
+      "error": "No LLM provider is available. Tried: gemini: Gemini request failed: The read operation timed out. Set GEMINI_API_KEY or GROQ_API_KEY (both free, no credit card) or run Ollama locally \u2014 see .env.exampl"
+    },
+    {
+      "question": "How do I track my hardware order and delivery?",
+      "expected_sources": [
+        "shipping-and-delivery.md"
+      ],
+      "retrieved_sources": [
+        "shipping-and-delivery.md",
+        "shipping-and-delivery.md",
+        "shipping-and-delivery.md",
+        "service-status-and-outages.md",
+        "billing-and-invoices.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": true,
+      "latency_ms": null,
+      "answer": "",
+      "error": "No LLM provider is available. Tried: gemini: Gemini request failed: Server error '503 Service Unavailable' for url 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateCon"
+    },
+    {
+      "question": "My package says delivered but I never received it, what should I do?",
+      "expected_sources": [
+        "shipping-and-delivery.md"
+      ],
+      "retrieved_sources": [
+        "shipping-and-delivery.md",
+        "service-status-and-outages.md",
+        "service-status-and-outages.md",
+        "shipping-and-delivery.md",
+        "shipping-and-delivery.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": true,
+      "latency_ms": null,
+      "answer": "",
+      "error": "No LLM provider is available. Tried: gemini: Gemini request failed: Server error '503 Service Unavailable' for url 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateCon"
+    },
+    {
+      "question": "How do I delete my account and is there a grace period to cancel deletion?",
+      "expected_sources": [
+        "delete-account.md"
+      ],
+      "retrieved_sources": [
+        "delete-account.md",
+        "delete-account.md",
+        "billing-and-invoices.md",
+        "delete-account.md",
+        "plans-and-plan-changes.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": true,
+      "latency_ms": null,
+      "answer": "",
+      "error": "No LLM provider is available. Tried: gemini: Gemini request failed: Server error '503 Service Unavailable' for url 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateCon"
+    },
+    {
+      "question": "What data do you keep after I delete my account?",
+      "expected_sources": [
+        "delete-account.md"
+      ],
+      "retrieved_sources": [
+        "delete-account.md",
+        "delete-account.md",
+        "billing-and-invoices.md",
+        "delete-account.md",
+        "plans-and-plan-changes.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": true,
+      "latency_ms": null,
+      "answer": "",
+      "error": "No LLM provider is available. Tried: gemini: Gemini request failed: The read operation timed out. Set GEMINI_API_KEY or GROQ_API_KEY (both free, no credit card) or run Ollama locally \u2014 see .env.exampl"
+    },
+    {
+      "question": "How do I create an API key and is it shown again later?",
+      "expected_sources": [
+        "api-keys.md"
+      ],
+      "retrieved_sources": [
+        "api-keys.md",
+        "api-keys.md",
+        "api-keys.md",
+        "service-status-and-outages.md",
+        "password-reset.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": true,
+      "latency_ms": null,
+      "answer": "",
+      "error": "No LLM provider is available. Tried: gemini: Gemini request failed: Client error '429 Too Many Requests' for url 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateConte"
+    },
+    {
+      "question": "My API key was leaked, what should I do?",
+      "expected_sources": [
+        "api-keys.md"
+      ],
+      "retrieved_sources": [
+        "api-keys.md",
+        "api-keys.md",
+        "api-keys.md",
+        "service-status-and-outages.md",
+        "service-status-and-outages.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": true,
+      "latency_ms": null,
+      "answer": "",
+      "error": "No LLM provider is available. Tried: gemini: Gemini request failed: Server error '503 Service Unavailable' for url 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateCon"
+    },
+    {
+      "question": "Is there an outage right now and where can I check the service status?",
+      "expected_sources": [
+        "service-status-and-outages.md"
+      ],
+      "retrieved_sources": [
+        "service-status-and-outages.md",
+        "service-status-and-outages.md",
+        "refunds.md",
+        "service-status-and-outages.md",
+        "refunds.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": true,
+      "latency_ms": null,
+      "answer": "",
+      "error": "No LLM provider is available. Tried: gemini: Gemini request failed: Client error '429 Too Many Requests' for url 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateConte"
+    },
+    {
+      "question": "What happens when I upgrade my plan mid month, am I charged right away?",
+      "expected_sources": [
+        "plans-and-plan-changes.md"
+      ],
+      "retrieved_sources": [
+        "plans-and-plan-changes.md",
+        "plans-and-plan-changes.md",
+        "billing-and-invoices.md",
+        "billing-and-invoices.md",
+        "plans-and-plan-changes.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": true,
+      "latency_ms": null,
+      "answer": "",
+      "error": "No LLM provider is available. Tried: gemini: Gemini request failed: Server error '503 Service Unavailable' for url 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateCon"
+    },
+    {
+      "question": "What are the password requirements when I choose a new password?",
+      "expected_sources": [
+        "password-reset.md"
+      ],
+      "retrieved_sources": [
+        "password-reset.md",
+        "password-reset.md",
+        "api-keys.md",
+        "password-reset.md",
+        "delete-account.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": true,
+      "latency_ms": null,
+      "answer": "",
+      "error": "No LLM provider is available. Tried: gemini: Gemini request failed: Client error '429 Too Many Requests' for url 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateConte"
+    },
+    {
+      "question": "I requested several password reset links, which one works?",
+      "expected_sources": [
+        "password-reset.md"
+      ],
+      "retrieved_sources": [
+        "password-reset.md",
+        "password-reset.md",
+        "password-reset.md",
+        "delete-account.md",
+        "billing-and-invoices.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": true,
+      "latency_ms": null,
+      "answer": "",
+      "error": "No LLM provider is available. Tried: gemini: Gemini request failed: Client error '429 Too Many Requests' for url 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateConte"
+    },
+    {
+      "question": "I never got my password reset email, how long should I wait and where should I look?",
+      "expected_sources": [
+        "password-reset.md"
+      ],
+      "retrieved_sources": [
+        "password-reset.md",
+        "password-reset.md",
+        "password-reset.md",
+        "delete-account.md",
+        "refunds.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": true,
+      "latency_ms": null,
+      "answer": "",
+      "error": "No LLM provider is available. Tried: gemini: Gemini request failed: Client error '429 Too Many Requests' for url 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateConte"
+    },
+    {
+      "question": "Which cards do you accept and can I pay with a prepaid card on an annual plan?",
+      "expected_sources": [
+        "billing-and-invoices.md"
+      ],
+      "retrieved_sources": [
+        "billing-and-invoices.md",
+        "billing-and-invoices.md",
+        "refunds.md",
+        "shipping-and-delivery.md",
+        "plans-and-plan-changes.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": true,
+      "latency_ms": null,
+      "answer": "",
+      "error": "No LLM provider is available. Tried: gemini: Gemini request failed: Client error '429 Too Many Requests' for url 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateConte"
+    },
+    {
+      "question": "My payment failed, how many times will you retry my card and on which days?",
+      "expected_sources": [
+        "billing-and-invoices.md"
+      ],
+      "retrieved_sources": [
+        "billing-and-invoices.md",
+        "refunds.md",
+        "billing-and-invoices.md",
+        "password-reset.md",
+        "refunds.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": true,
+      "latency_ms": null,
+      "answer": "",
+      "error": "No LLM provider is available. Tried: gemini: Gemini request failed: Client error '429 Too Many Requests' for url 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateConte"
+    },
+    {
+      "question": "Can I add a VAT ID to my invoices and will it apply to old invoices?",
+      "expected_sources": [
+        "billing-and-invoices.md"
+      ],
+      "retrieved_sources": [
+        "billing-and-invoices.md",
+        "billing-and-invoices.md",
+        "billing-and-invoices.md",
+        "api-keys.md",
+        "plans-and-plan-changes.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": true,
+      "latency_ms": null,
+      "answer": "",
+      "error": "No LLM provider is available. Tried: gemini: Gemini request failed: The read operation timed out. Set GEMINI_API_KEY or GROQ_API_KEY (both free, no credit card) or run Ollama locally \u2014 see .env.exampl"
+    },
+    {
+      "question": "How long do I have to get a refund on an annual plan?",
+      "expected_sources": [
+        "refunds.md"
+      ],
+      "retrieved_sources": [
+        "refunds.md",
+        "refunds.md",
+        "billing-and-invoices.md",
+        "delete-account.md",
+        "billing-and-invoices.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": true,
+      "latency_ms": null,
+      "answer": "",
+      "error": "No LLM provider is available. Tried: gemini: Gemini request failed: Client error '429 Too Many Requests' for url 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateConte"
+    },
+    {
+      "question": "Can my refund be sent to a different card or to PayPal?",
+      "expected_sources": [
+        "refunds.md"
+      ],
+      "retrieved_sources": [
+        "refunds.md",
+        "billing-and-invoices.md",
+        "refunds.md",
+        "shipping-and-delivery.md",
+        "password-reset.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": true,
+      "latency_ms": null,
+      "answer": "",
+      "error": "No LLM provider is available. Tried: gemini: Gemini request failed: Server error '503 Service Unavailable' for url 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateCon"
+    },
+    {
+      "question": "What happens to my account if I dispute a charge with my bank instead of asking for a refund?",
+      "expected_sources": [
+        "refunds.md"
+      ],
+      "retrieved_sources": [
+        "refunds.md",
+        "refunds.md",
+        "billing-and-invoices.md",
+        "refunds.md",
+        "shipping-and-delivery.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": true,
+      "latency_ms": null,
+      "answer": "",
+      "error": "No LLM provider is available. Tried: gemini: Gemini request failed: Server error '503 Service Unavailable' for url 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateCon"
+    },
+    {
+      "question": "How much is standard shipping and when is shipping free?",
+      "expected_sources": [
+        "shipping-and-delivery.md"
+      ],
+      "retrieved_sources": [
+        "shipping-and-delivery.md",
+        "shipping-and-delivery.md",
+        "plans-and-plan-changes.md",
+        "plans-and-plan-changes.md",
+        "service-status-and-outages.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": true,
+      "latency_ms": null,
+      "answer": "",
+      "error": "No LLM provider is available. Tried: gemini: Gemini request failed: Server error '503 Service Unavailable' for url 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateCon"
+    },
+    {
+      "question": "My hardware arrived damaged, what do I do and how long do I have?",
+      "expected_sources": [
+        "shipping-and-delivery.md"
+      ],
+      "retrieved_sources": [
+        "service-status-and-outages.md",
+        "shipping-and-delivery.md",
+        "shipping-and-delivery.md",
+        "service-status-and-outages.md",
+        "delete-account.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 0.5,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": true,
+      "latency_ms": null,
+      "answer": "",
+      "error": "No LLM provider is available. Tried: gemini: Gemini request failed: Client error '429 Too Many Requests' for url 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateConte"
+    },
+    {
+      "question": "Can I return hardware after I opened it?",
+      "expected_sources": [
+        "shipping-and-delivery.md"
+      ],
+      "retrieved_sources": [
+        "shipping-and-delivery.md",
+        "shipping-and-delivery.md",
+        "refunds.md",
+        "password-reset.md",
+        "password-reset.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": true,
+      "latency_ms": null,
+      "answer": "",
+      "error": "No LLM provider is available. Tried: gemini: Gemini request failed: Client error '429 Too Many Requests' for url 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateConte"
+    },
+    {
+      "question": "How do I export my data before deleting my account and how long does the export take?",
+      "expected_sources": [
+        "delete-account.md"
+      ],
+      "retrieved_sources": [
+        "delete-account.md",
+        "delete-account.md",
+        "delete-account.md",
+        "billing-and-invoices.md",
+        "password-reset.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": true,
+      "latency_ms": null,
+      "answer": "",
+      "error": "No LLM provider is available. Tried: gemini: Gemini request failed: Client error '429 Too Many Requests' for url 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateConte"
+    },
+    {
+      "question": "I own a team workspace, what must I do before I can delete my personal account?",
+      "expected_sources": [
+        "delete-account.md"
+      ],
+      "retrieved_sources": [
+        "delete-account.md",
+        "delete-account.md",
+        "plans-and-plan-changes.md",
+        "delete-account.md",
+        "password-reset.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": true,
+      "latency_ms": null,
+      "answer": "",
+      "error": "No LLM provider is available. Tried: gemini: Gemini request failed: Client error '429 Too Many Requests' for url 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateConte"
+    },
+    {
+      "question": "After I delete my account, how long until backups of my data are purged?",
+      "expected_sources": [
+        "delete-account.md"
+      ],
+      "retrieved_sources": [
+        "delete-account.md",
+        "delete-account.md",
+        "delete-account.md",
+        "refunds.md",
+        "plans-and-plan-changes.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": true,
+      "latency_ms": null,
+      "answer": "",
+      "error": "No LLM provider is available. Tried: gemini: Gemini request failed: Client error '429 Too Many Requests' for url 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateConte"
+    },
+    {
+      "question": "What is the API rate limit per key and what error do I get when I exceed it?",
+      "expected_sources": [
+        "api-keys.md"
+      ],
+      "retrieved_sources": [
+        "api-keys.md",
+        "api-keys.md",
+        "api-keys.md",
+        "service-status-and-outages.md",
+        "service-status-and-outages.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": true,
+      "latency_ms": null,
+      "answer": "",
+      "error": "No LLM provider is available. Tried: gemini: Gemini request failed: Client error '429 Too Many Requests' for url 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateConte"
+    },
+    {
+      "question": "How often should I rotate my production API keys?",
+      "expected_sources": [
+        "api-keys.md"
+      ],
+      "retrieved_sources": [
+        "api-keys.md",
+        "api-keys.md",
+        "api-keys.md",
+        "delete-account.md",
+        "service-status-and-outages.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": true,
+      "latency_ms": null,
+      "answer": "",
+      "error": "No LLM provider is available. Tried: gemini: Gemini request failed: Client error '429 Too Many Requests' for url 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateConte"
+    },
+    {
+      "question": "Do test API keys cost money and what prefix do they have?",
+      "expected_sources": [
+        "api-keys.md"
+      ],
+      "retrieved_sources": [
+        "api-keys.md",
+        "api-keys.md",
+        "api-keys.md",
+        "service-status-and-outages.md",
+        "shipping-and-delivery.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": true,
+      "latency_ms": null,
+      "answer": "",
+      "error": "No LLM provider is available. Tried: gemini: Gemini request failed: Client error '429 Too Many Requests' for url 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateConte"
+    },
+    {
+      "question": "What does degraded performance mean on the status page?",
+      "expected_sources": [
+        "service-status-and-outages.md"
+      ],
+      "retrieved_sources": [
+        "service-status-and-outages.md",
+        "service-status-and-outages.md",
+        "service-status-and-outages.md",
+        "plans-and-plan-changes.md",
+        "billing-and-invoices.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": true,
+      "latency_ms": null,
+      "answer": "",
+      "error": "No LLM provider is available. Tried: gemini: Gemini request failed: Client error '429 Too Many Requests' for url 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateConte"
+    },
+    {
+      "question": "What uptime commitment do paid plans get and how do I request a service credit?",
+      "expected_sources": [
+        "service-status-and-outages.md"
+      ],
+      "retrieved_sources": [
+        "service-status-and-outages.md",
+        "billing-and-invoices.md",
+        "refunds.md",
+        "service-status-and-outages.md",
+        "plans-and-plan-changes.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": true,
+      "latency_ms": null,
+      "answer": "",
+      "error": "No LLM provider is available. Tried: gemini: Gemini request failed: Server error '503 Service Unavailable' for url 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateCon"
+    },
+    {
+      "question": "During a major outage, how often do you post updates?",
+      "expected_sources": [
+        "service-status-and-outages.md"
+      ],
+      "retrieved_sources": [
+        "service-status-and-outages.md",
+        "service-status-and-outages.md",
+        "refunds.md",
+        "service-status-and-outages.md",
+        "billing-and-invoices.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": true,
+      "latency_ms": null,
+      "answer": "",
+      "error": "No LLM provider is available. Tried: gemini: Gemini request failed: Client error '429 Too Many Requests' for url 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateConte"
+    },
+    {
+      "question": "When does a downgrade take effect and do I keep my paid features until then?",
+      "expected_sources": [
+        "plans-and-plan-changes.md"
+      ],
+      "retrieved_sources": [
+        "plans-and-plan-changes.md",
+        "billing-and-invoices.md",
+        "plans-and-plan-changes.md",
+        "delete-account.md",
+        "service-status-and-outages.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": true,
+      "latency_ms": null,
+      "answer": "",
+      "error": "No LLM provider is available. Tried: gemini: Gemini request failed: Client error '429 Too Many Requests' for url 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateConte"
+    },
+    {
+      "question": "What does the Free plan include?",
+      "expected_sources": [
+        "plans-and-plan-changes.md"
+      ],
+      "retrieved_sources": [
+        "plans-and-plan-changes.md",
+        "service-status-and-outages.md",
+        "plans-and-plan-changes.md",
+        "plans-and-plan-changes.md",
+        "billing-and-invoices.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": true,
+      "latency_ms": null,
+      "answer": "",
+      "error": "No LLM provider is available. Tried: gemini: Gemini request failed: Client error '429 Too Many Requests' for url 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateConte"
+    },
+    {
+      "question": "What happens to my data if I cancel my subscription?",
+      "expected_sources": [
+        "plans-and-plan-changes.md"
+      ],
+      "retrieved_sources": [
+        "plans-and-plan-changes.md",
+        "delete-account.md",
+        "delete-account.md",
+        "delete-account.md",
+        "plans-and-plan-changes.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": true,
+      "latency_ms": null,
+      "answer": "",
+      "error": "No LLM provider is available. Tried: gemini: Gemini request failed: Client error '429 Too Many Requests' for url 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateConte"
+    }
+  ]
+}

@@ -15,7 +15,7 @@ _API_ROOT = "https://generativelanguage.googleapis.com/v1beta/models"
 class GeminiProvider(LLMProvider):
     name = "gemini"
 
-    def __init__(self, api_key: str, model: str = "gemini-2.5-flash",
+    def __init__(self, api_key: str, model: str = "gemini-3.8-flash",
                  timeout: float = 60.0) -> None:
         self.api_key = api_key
         self.model = model

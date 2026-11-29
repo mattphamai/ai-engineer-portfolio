@@ -171,7 +171,31 @@ LLM judge, always the opposing engine so nothing grades itself) and by
 **DeepEval**'s FaithfulnessMetric on the same answers.
 
 <!-- BENCHMARK:START -->
-_Not run yet — this section is filled in by the benchmark run._
+
+| Metric | ollama (local) | gemini |
+|---|---|---|
+| Store / embedder | PostgresStore / SentenceTransformerEmbedder | PostgresStore / SentenceTransformerEmbedder |
+| recall@5 | 1.000 | 1.000 |
+| MRR | 0.988 | 0.988 |
+| Faithfulness (keywords) | 0.437 | 0.000 |
+| Faithfulness (LLM judge, opposing engine) | - | - |
+| Avg answer latency | 5644 ms | None ms |
+| Cost per query | $0 | $0 (free tier) |
+
+### Failure gallery — ollama (local)
+No failures recorded in this run.
+
+### Failure gallery — gemini
+- **How do I reset my password if I forgot it?** — the assistant refused to answer; provider error: No LLM provider is available. Tried: gemini: Gemini request failed: Server error '503 Service Unavailable' for url 'https://generativelanguage.googleapis.com/v1
+- **My password reset link expired, how long are reset links valid?** — the assistant refused to answer; provider error: No LLM provider is available. Tried: gemini: Gemini request failed: The read operation timed out. Set GEMINI_API_KEY or GROQ_API_KEY (both free, no credit card)
+- **My account is locked after too many failed sign in attempts, what do I do?** — the assistant refused to answer; provider error: No LLM provider is available. Tried: gemini: Gemini request failed: Server error '503 Service Unavailable' for url 'https://generativelanguage.googleapis.com/v1
+- **Where can I download my invoices and receipts?** — the assistant refused to answer; provider error: No LLM provider is available. Tried: gemini: Gemini request failed: The read operation timed out. Set GEMINI_API_KEY or GROQ_API_KEY (both free, no credit card)
+- **My payment failed, how long is the grace period before my account is downgraded?** — the assistant refused to answer; provider error: No LLM provider is available. Tried: gemini: Gemini request failed: The read operation timed out. Set GEMINI_API_KEY or GROQ_API_KEY (both free, no credit card)
+- **How do I update the credit card on my account?** — the assistant refused to answer; provider error: No LLM provider is available. Tried: gemini: Gemini request failed: Server error '503 Service Unavailable' for url 'https://generativelanguage.googleapis.com/v1
+- **Can I get a refund on my monthly plan and within how many days?** — the assistant refused to answer; provider error: No LLM provider is available. Tried: gemini: Gemini request failed: Server error '503 Service Unavailable' for url 'https://generativelanguage.googleapis.com/v1
+- **How long do refunds take to appear on my statement?** — the assistant refused to answer; provider error: No LLM provider is available. Tried: gemini: Gemini request failed: The read operation timed out. Set GEMINI_API_KEY or GROQ_API_KEY (both free, no credit card)
+DeepEval faithfulness: local (ollama) = None over 0 answers; hosted (gemini) = None over 0 answers.
+
 <!-- BENCHMARK:END -->
 
 Reproduce it:
