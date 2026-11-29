@@ -1,3 +1,4 @@
 LocalGuide/
 Resolve/.venv-deepeval/
 .DS_Store
+.venv/
