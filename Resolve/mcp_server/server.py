@@ -6,6 +6,10 @@ Tools:
   - get_ticket_draft(title, body): classify + retrieve + draft a support
     reply. Read-only by design — drafting never files or modifies a ticket;
     acting stays behind the agent's human approval gate (app/agent).
+  - post_support_update(text, channel): post an update to Slack via the
+    Slack connector. Dry-run by default (SLACK_DRY_RUN) — a real post
+    needs a bot token AND dry-run explicitly off.
+  - list_slack_channels(): the channels the Slack connector can post to.
 
 Run:   python -m mcp_server.server
 Point any MCP client (Claude Desktop, an IDE, the agent layer) at that
@@ -22,6 +26,7 @@ from mcp.server.fastmcp import FastMCP
 
 from app.agent.agent import SupportAgent
 from app.config import Settings
+from app.connectors.slack_client import SlackClient
 from app.ingestion.pipeline import ingest_directory
 from app.retrieval.embeddings import FakeEmbedder, get_embedder
 from app.retrieval.search import HybridSearcher
@@ -45,6 +50,9 @@ def build_searcher() -> HybridSearcher:
 _settings = Settings.from_env()
 _searcher = build_searcher()
 _agent = SupportAgent(searcher=_searcher, settings=_settings)
+_slack = SlackClient(token=_settings.slack_bot_token,
+                      channel=_settings.slack_channel,
+                      dry_run=_settings.slack_dry_run)
 
 mcp = FastMCP("resolve-kb")
 
@@ -83,6 +91,22 @@ def get_ticket_draft(title: str, body: str = "") -> dict:
         "status": result.status,
         "steps": result.steps,
     }
+
+
+@mcp.tool()
+def post_support_update(text: str, channel: str = "") -> dict:
+    """Post a support update to Slack (default channel from SLACK_CHANNEL).
+
+    Dry-run by default: the post is recorded and returned, not sent.
+    A real post needs SLACK_BOT_TOKEN set and SLACK_DRY_RUN=false."""
+    return _slack.post_message(text, channel=channel)
+
+
+@mcp.tool()
+def list_slack_channels() -> list[dict]:
+    """List the Slack channels the connector can post to. In dry-run
+    mode (no token) this returns just the configured default channel."""
+    return _slack.list_channels()
 
 
 if __name__ == "__main__":

@@ -78,6 +78,9 @@ class Settings:
     # Agent / GitHub
     github_token: str = ""
     github_repo: str = ""  # "owner/repo" the agent files tickets into
+    slack_bot_token: str = ""
+    slack_channel: str = "#support"
+    slack_dry_run: bool = True
     agent_dry_run: bool = True
     agent_engine: str = "loop"  # loop (hand-rolled) | graph (LangGraph)
     agent_classifier: str = "rules"  # rules (deterministic) | llm (structured)
@@ -128,6 +131,9 @@ class Settings:
             langfuse_host=_env("LANGFUSE_HOST", "https://cloud.langfuse.com"),
             github_token=_env("GITHUB_TOKEN"),
             github_repo=_env("GITHUB_REPO"),
+            slack_bot_token=_env("SLACK_BOT_TOKEN"),
+            slack_channel=_env("SLACK_CHANNEL", "#support"),
+            slack_dry_run=_env_bool("SLACK_DRY_RUN", True),
             agent_dry_run=_env_bool("AGENT_DRY_RUN", True),
             agent_engine=_env("AGENT_ENGINE", "loop").strip().lower(),
             agent_classifier=_env("AGENT_CLASSIFIER", "rules").strip().lower(),
