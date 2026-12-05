@@ -19,7 +19,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from app import rag
+from app import rag, summarize
 from app.agent.agent import SupportAgent
 from app.agent.classify import classify_ticket
 from app.agent.classify_llm import classify_ticket_llm
@@ -54,6 +54,15 @@ class IngestRequest(BaseModel):
 class AskRequest(BaseModel):
     question: str
     top_k: int = 5
+
+
+class SummarizeRequest(BaseModel):
+    text: str | None = Field(
+        default=None, description="Raw text to summarize")
+    messages: list[str] | None = Field(
+        default=None, description="A ticket/issue thread, one string per message")
+    source: str | None = Field(
+        default=None, description="A knowledge-base article's source name")
 
 
 class ClassifyRequest(BaseModel):
@@ -271,6 +280,42 @@ def create_app(settings: Settings | None = None,
             if http_response is not None:
                 http_response.headers["X-Cache"] = "MISS"
         return result
+
+    # ------------------------------------------------------------------
+    @app.post("/summarize", dependencies=[Depends(require_key)])
+    def summarize_endpoint(payload: SummarizeRequest) -> dict:
+        """Summarize raw text, a ticket thread (messages), or one KB
+        article (source). Long input is map-reduced automatically."""
+        provided = [payload.text is not None, payload.messages is not None,
+                    payload.source is not None]
+        if sum(provided) != 1:
+            raise HTTPException(
+                status_code=422,
+                detail="Provide exactly one of 'text', 'messages', 'source'.",
+            )
+        try:
+            if payload.text is not None:
+                result = summarize.summarize_text(settings, payload.text)
+            elif payload.messages is not None:
+                result = summarize.summarize_thread(settings, payload.messages)
+            else:
+                result = summarize.summarize_source(
+                    settings, store, payload.source)
+                if result is None:
+                    raise HTTPException(
+                        status_code=404,
+                        detail=f"No knowledge-base article named "
+                               f"'{payload.source}'.",
+                    )
+        except ProviderError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        return {
+            "summary": result.summary,
+            "provider": result.provider,
+            "sections": result.sections,
+            "latency_ms": result.latency_ms,
+            "source": payload.source,
+        }
 
     # ------------------------------------------------------------------
     @app.post("/agent/classify", dependencies=[Depends(require_key)])
