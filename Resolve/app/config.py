@@ -83,7 +83,10 @@ class Settings:
     slack_dry_run: bool = True
     agent_dry_run: bool = True
     agent_engine: str = "loop"  # loop (hand-rolled) | graph (LangGraph)
-    agent_classifier: str = "rules"  # rules (deterministic) | llm (structured)
+    agent_classifier: str = "rules"
+    router_cooldown_seconds: int = 30
+    router_max_cooldown_seconds: int = 300
+    router_token_budget: int = 0  # 0 = no budget cap  # rules (deterministic) | llm (structured)
     aws_access_key_id: str = ""
     aws_secret_access_key: str = ""
     aws_session_token: str = ""
@@ -137,6 +140,10 @@ class Settings:
             agent_dry_run=_env_bool("AGENT_DRY_RUN", True),
             agent_engine=_env("AGENT_ENGINE", "loop").strip().lower(),
             agent_classifier=_env("AGENT_CLASSIFIER", "rules").strip().lower(),
+            router_cooldown_seconds=_env_int("ROUTER_COOLDOWN_SECONDS", 30),
+            router_max_cooldown_seconds=_env_int(
+                "ROUTER_MAX_COOLDOWN_SECONDS", 300),
+            router_token_budget=_env_int("ROUTER_TOKEN_BUDGET", 0),
             aws_access_key_id=_env("AWS_ACCESS_KEY_ID"),
             aws_secret_access_key=_env("AWS_SECRET_ACCESS_KEY"),
             aws_session_token=_env("AWS_SESSION_TOKEN"),

@@ -175,6 +175,23 @@ def create_app(settings: Settings | None = None,
         from app.usage import tracker as usage_tracker
         return usage_tracker.summary()
 
+    @app.get("/routing")
+    def routing() -> dict:
+        """The routing layer's live state: the configured chain, each
+        provider's health (failures, cooldown), and the token budget."""
+        from app.providers.factory import provider_chain
+        from app.routing import health_registry
+        from app.usage import tracker as usage_tracker
+        used = sum(bucket["total_tokens"] for bucket in
+                   usage_tracker.summary()["providers"].values())
+        return {
+            "chain": [p.name for p in provider_chain(settings)],
+            "health": health_registry.snapshot(),
+            "token_budget": settings.router_token_budget,
+            "tokens_used": used,
+            "cooldown_seconds": settings.router_cooldown_seconds,
+        }
+
     # ------------------------------------------------------------------
     @app.post("/ingest", dependencies=[Depends(require_key)])
     def ingest(payload: IngestRequest) -> dict:
