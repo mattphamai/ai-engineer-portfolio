@@ -21,6 +21,8 @@ from pydantic import BaseModel, Field
 
 from app import rag
 from app.agent.agent import SupportAgent
+from app.agent.classify import classify_ticket
+from app.agent.classify_llm import classify_ticket_llm
 from app.cache import AnswerCache, ResponseCache
 from app.config import Settings
 from app.tracing import trace_span
@@ -52,6 +54,11 @@ class IngestRequest(BaseModel):
 class AskRequest(BaseModel):
     question: str
     top_k: int = 5
+
+
+class ClassifyRequest(BaseModel):
+    title: str
+    body: str = ""
 
 
 class TicketRequest(BaseModel):
@@ -264,6 +271,29 @@ def create_app(settings: Settings | None = None,
             if http_response is not None:
                 http_response.headers["X-Cache"] = "MISS"
         return result
+
+    # ------------------------------------------------------------------
+    @app.post("/agent/classify", dependencies=[Depends(require_key)])
+    def classify_endpoint(payload: ClassifyRequest) -> dict:
+        """Classify one ticket. Rules by default (deterministic, $0);
+        with AGENT_CLASSIFIER=llm the model answers through structured
+        outputs — its category is schema-validated before it is trusted,
+        and the response names which classifier actually ran."""
+        if settings.agent_classifier == "llm":
+            result = classify_ticket_llm(payload.title, payload.body, settings)
+            return {
+                "category": result.category,
+                "priority": result.priority,
+                "classifier": result.source,
+                "rationale": result.rationale,
+            }
+        category, priority = classify_ticket(payload.title, payload.body)
+        return {
+            "category": category,
+            "priority": priority,
+            "classifier": "rules",
+            "rationale": "",
+        }
 
     # ------------------------------------------------------------------
     @app.post("/agent/tickets", dependencies=[Depends(require_key)])

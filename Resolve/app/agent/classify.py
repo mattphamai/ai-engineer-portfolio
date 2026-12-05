@@ -25,6 +25,10 @@ _RULES: list[tuple[str, list[str]]] = [
                      "cancel my plan", "seats", "pricing"]),
 ]
 
+# Every category a classifier (rules or LLM) may return: the rule names
+# plus the no-match bucket.
+CATEGORIES = [name for name, _ in _RULES] + ["general"]
+
 _HIGH_PRIORITY = ["charged twice", "double charged", "fraud", "hacked",
                   "compromised", "leaked", "security", "locked out",
                   "major outage", "completely down", "legal"]

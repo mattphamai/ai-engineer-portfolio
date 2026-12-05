@@ -12,6 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from app.agent.classify import classify_ticket
+from app.agent.classify_llm import classify_ticket_llm
 from app.agent.github_client import GitHubIssuesClient
 from app.config import Settings
 from app.logging_config import get_logger
@@ -48,6 +49,12 @@ class SupportAgent:
 
     # -- steps ------------------------------------------------------------
     def _classify(self, title: str, body: str, steps: list[str]) -> tuple[str, str]:
+        if self.settings.agent_classifier == "llm":
+            result = classify_ticket_llm(title, body, self.settings)
+            steps.append(f"classify: category={result.category} "
+                         f"priority={result.priority} "
+                         f"(classifier={result.source})")
+            return result.category, result.priority
         category, priority = classify_ticket(title, body)
         steps.append(f"classify: category={category} priority={priority}")
         return category, priority
