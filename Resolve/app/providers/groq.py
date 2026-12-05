@@ -43,6 +43,13 @@ class GroqProvider(LLMProvider):
             raise ProviderError(f"Groq request failed: {exc}") from exc
         data = resp.json()
         try:
-            return data["choices"][0]["message"]["content"].strip()
+            text = data["choices"][0]["message"]["content"].strip()
         except (KeyError, IndexError, TypeError) as exc:
             raise ProviderError(f"Unexpected Groq response shape: {data!r}") from exc
+        usage = data.get("usage") or {}
+        self.last_usage = {
+            "prompt_tokens": usage.get("prompt_tokens"),
+            "completion_tokens": usage.get("completion_tokens"),
+            "estimated": False,
+        }
+        return text

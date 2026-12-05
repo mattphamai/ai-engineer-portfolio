@@ -46,6 +46,12 @@ class OllamaProvider(LLMProvider):
             ) from exc
         data = resp.json()
         try:
-            return data["message"]["content"].strip()
+            text = data["message"]["content"].strip()
         except (KeyError, TypeError) as exc:
             raise ProviderError(f"Unexpected Ollama response shape: {data!r}") from exc
+        self.last_usage = {
+            "prompt_tokens": data.get("prompt_eval_count"),
+            "completion_tokens": data.get("eval_count"),
+            "estimated": False,
+        }
+        return text

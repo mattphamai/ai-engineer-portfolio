@@ -127,7 +127,14 @@ class BedrockProvider(LLMProvider):
         data = resp.json()
         try:
             parts = data["output"]["message"]["content"]
-            return "".join(p.get("text", "") for p in parts).strip()
+            text = "".join(p.get("text", "") for p in parts).strip()
         except (KeyError, TypeError) as exc:
             raise ProviderError(
                 f"Unexpected Bedrock response shape: {data!r}") from exc
+        usage = data.get("usage") or {}
+        self.last_usage = {
+            "prompt_tokens": usage.get("inputTokens"),
+            "completion_tokens": usage.get("outputTokens"),
+            "estimated": False,
+        }
+        return text

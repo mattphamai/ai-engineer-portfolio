@@ -168,6 +168,13 @@ def create_app(settings: Settings | None = None,
                              else {"entries": 0, "disabled": True}),
         }
 
+    @app.get("/usage")
+    def usage() -> dict:
+        """Per-provider request and token counts for this process —
+        the one place to see what each lane has actually served."""
+        from app.usage import tracker as usage_tracker
+        return usage_tracker.summary()
+
     # ------------------------------------------------------------------
     @app.post("/ingest", dependencies=[Depends(require_key)])
     def ingest(payload: IngestRequest) -> dict:

@@ -19,6 +19,14 @@ class ProviderNotConfigured(ProviderError):
 class LLMProvider(ABC):
     name: str = "base"
 
+    # Token usage of the most recent successful generate() call, in the
+    # shape {"prompt_tokens": int | None, "completion_tokens": int | None,
+    # "estimated": bool} — counts as reported by the provider's API, or
+    # None for a field the API didn't report. The factory reads this
+    # after each call and records it in app/usage.py. None until the
+    # first successful call.
+    last_usage: dict | None = None
+
     @abstractmethod
     def is_configured(self) -> bool:
         """True when this provider can actually be called right now."""

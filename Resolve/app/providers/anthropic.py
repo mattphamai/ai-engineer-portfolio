@@ -59,10 +59,17 @@ class AnthropicProvider(LLMProvider):
         data = resp.json()
         try:
             blocks = data["content"]
-            return "".join(
+            text = "".join(
                 b.get("text", "") for b in blocks
                 if isinstance(b, dict) and b.get("type") == "text"
             ).strip()
         except (KeyError, TypeError) as exc:
             raise ProviderError(
                 f"Unexpected Anthropic response shape: {data!r}") from exc
+        usage = data.get("usage") or {}
+        self.last_usage = {
+            "prompt_tokens": usage.get("input_tokens"),
+            "completion_tokens": usage.get("output_tokens"),
+            "estimated": False,
+        }
+        return text

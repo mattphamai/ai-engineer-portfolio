@@ -36,13 +36,25 @@ class FakeProvider(LLMProvider):
     def is_configured(self) -> bool:
         return True
 
+    def _track(self, text: str, prompt: str) -> str:
+        # No API reports usage for the fake — word counts stand in and
+        # are flagged as the estimates they are.
+        self.last_usage = {
+            "prompt_tokens": len(prompt.split()),
+            "completion_tokens": len(text.split()),
+            "estimated": True,
+        }
+        return text
+
     def generate(self, prompt: str, system: str | None = None) -> str:
         if self.canned is not None:
-            return self.canned
+            return self._track(self.canned, prompt)
         sources = _SOURCE_RE.findall(prompt)
         question_match = _QUESTION_RE.search(prompt)
         if not sources or not question_match:
-            return "I don't have information about that in the knowledge base."
+            return self._track(
+                "I don't have information about that in the knowledge base.",
+                prompt)
         question_tokens = _content_tokens(question_match.group(1))
 
         candidates: list[tuple[int, str, set[str]]] = []
@@ -55,7 +67,9 @@ class FakeProvider(LLMProvider):
                 if tokens:
                     candidates.append((int(number), sentence, tokens))
         if not candidates:
-            return "I don't have information about that in the knowledge base."
+            return self._track(
+                "I don't have information about that in the knowledge base.",
+                prompt)
 
         # Greedy coverage (an MMR-style extractive baseline): keep adding
         # the sentence that covers the most still-uncovered question
@@ -70,4 +84,6 @@ class FakeProvider(LLMProvider):
                 break
             picked.append((number, sentence))
             covered |= tokens
-        return " ".join(f"{sentence} [{number}]" for number, sentence in picked)
+        return self._track(
+            " ".join(f"{sentence} [{number}]" for number, sentence in picked),
+            prompt)

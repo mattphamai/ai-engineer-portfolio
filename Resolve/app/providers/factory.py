@@ -12,6 +12,7 @@ from app.providers.fake import FakeProvider
 from app.providers.gemini import GeminiProvider
 from app.providers.groq import GroqProvider
 from app.providers.ollama import OllamaProvider
+from app.usage import tracker as usage_tracker
 
 log = get_logger(__name__)
 
@@ -78,6 +79,9 @@ def generate_with_fallback(settings: Settings, prompt: str,
             text = provider.generate(prompt, system=system)
             latency_ms = round((time.perf_counter() - started) * 1000)
             log.info("provider %s answered in %d ms", provider.name, latency_ms)
+            usage_tracker.record(provider.name,
+                                 getattr(provider, "model", ""),
+                                 provider.last_usage)
             return text, provider.name, latency_ms
         except ProviderError as exc:
             log.warning("provider %s failed: %s", provider.name, exc)

@@ -50,6 +50,13 @@ class GeminiProvider(LLMProvider):
         data = resp.json()
         try:
             parts = data["candidates"][0]["content"]["parts"]
-            return "".join(p.get("text", "") for p in parts).strip()
+            text = "".join(p.get("text", "") for p in parts).strip()
         except (KeyError, IndexError, TypeError) as exc:
             raise ProviderError(f"Unexpected Gemini response shape: {data!r}") from exc
+        usage = data.get("usageMetadata") or {}
+        self.last_usage = {
+            "prompt_tokens": usage.get("promptTokenCount"),
+            "completion_tokens": usage.get("candidatesTokenCount"),
+            "estimated": False,
+        }
+        return text
