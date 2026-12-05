@@ -5,6 +5,7 @@ import time
 
 from app.config import Settings
 from app.logging_config import get_logger
+from app.providers.anthropic import AnthropicProvider
 from app.providers.base import LLMProvider, ProviderError, ProviderNotConfigured
 from app.providers.bedrock import BedrockProvider
 from app.providers.fake import FakeProvider
@@ -22,6 +23,9 @@ def get_provider(name: str, settings: Settings) -> LLMProvider:
         return GeminiProvider(settings.gemini_api_key, settings.gemini_model)
     if key == "groq":
         return GroqProvider(settings.groq_api_key, settings.groq_model)
+    if key in ("anthropic", "claude"):
+        return AnthropicProvider(settings.anthropic_api_key,
+                                 settings.anthropic_model)
     if key == "ollama":
         return OllamaProvider(settings.ollama_host, settings.ollama_model)
     if key == "bedrock":
@@ -33,7 +37,7 @@ def get_provider(name: str, settings: Settings) -> LLMProvider:
         return FakeProvider()
     raise ValueError(
         f"Unknown LLM provider '{name}'. "
-        "Valid: gemini, groq, ollama, bedrock, fake."
+        "Valid: gemini, groq, ollama, anthropic (or claude), bedrock, fake."
     )
 
 
@@ -83,6 +87,7 @@ def generate_with_fallback(settings: Settings, prompt: str,
             errors.append(f"{provider.name}: unexpected error: {exc}")
     raise ProviderNotConfigured(
         "No LLM provider is available. Tried: " + "; ".join(errors) +
-        ". Set GEMINI_API_KEY or GROQ_API_KEY (both free, no credit card) "
-        "or run Ollama locally — see .env.example."
+        ". Set GEMINI_API_KEY or GROQ_API_KEY (both free, no credit card), "
+        "ANTHROPIC_API_KEY for Claude, or run Ollama locally "
+        "— see .env.example."
     )

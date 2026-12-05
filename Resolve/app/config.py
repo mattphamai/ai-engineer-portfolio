@@ -49,12 +49,14 @@ class Settings:
     ask_min_cosine: float = 0.20  # evidence gate for /ask (below -> refusal)
 
     # LLM providers (local-first; hosted free tiers are fallbacks)
-    llm_provider: str = "ollama"  # ollama | gemini | groq | fake
+    llm_provider: str = "ollama"  # ollama | gemini | groq | anthropic | bedrock | fake
     llm_fallbacks: str = "gemini,groq"  # comma-separated, tried in order
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.8-flash"
     groq_api_key: str = ""
     groq_model: str = "llama-3.3-70b-versatile"
+    anthropic_api_key: str = ""
+    anthropic_model: str = "claude-sonnet-4-5"
     ollama_host: str = "http://localhost:11434"
     ollama_model: str = "gpt-oss:120b"
 
@@ -108,6 +110,8 @@ class Settings:
             gemini_model=_env("GEMINI_MODEL", "gemini-3.8-flash"),
             groq_api_key=_env("GROQ_API_KEY"),
             groq_model=_env("GROQ_MODEL", "llama-3.3-70b-versatile"),
+            anthropic_api_key=_env("ANTHROPIC_API_KEY"),
+            anthropic_model=_env("ANTHROPIC_MODEL", "claude-sonnet-4-5"),
             ollama_host=_env("OLLAMA_HOST", "http://localhost:11434"),
             ollama_model=_env("OLLAMA_MODEL", "gpt-oss:120b"),
             api_key=_env("RESOLVE_API_KEY"),
