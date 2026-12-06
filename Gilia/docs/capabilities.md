@@ -41,3 +41,13 @@ Every capability in Gilia exists to solve a concrete problem in governed AI oper
 **Why it is there:** MCP turns internal knowledge bases and Slack connectors into callable tools for IDEs and external agents. Without authentication and read/write scopes, any connected MCP client could post messages or impersonate an operator without attribution.
 
 **Honest scope:** Tokens are static pre-shared secrets configured via environment variables (like `GILIA_API_KEY`), not a full OAuth 2.1 dynamic client registration server.
+
+---
+
+## Domain Packs: Hospital, Banking, and Music (`app/packs/`, `GET /packs`)
+
+**What it does:** Runs three high-stakes domain verticals — **Hospital Operations** (`data/packs/hospital/`), **Retail Banking & Disputes** (`data/packs/banking/`), and **Music Catalog & Rights** (`data/packs/music/`) — alongside **Support Ops** on the exact same platform core (`GET /packs`, `POST /packs/{pack}/ask`, `POST /packs/{pack}/tickets`). Each pack supplies only its approved markdown policies, domain refusal threshold (`min_cosine`), system prompt, ticket categories, and dry-run handoff tool (`hospital.page_care_coordinator`, `banking.open_dispute_case`, `music.create_clearance_request`). Retrieval, `[n]` citations, evidence-based refusal, human approval gates, cross-domain tool isolation (`ScopedToolRunner` blocks the hospital agent from calling banking or music tools), end-to-end tracing, and SHA-256 audit logging all come from the shared platform without duplicating code.
+
+**Why it is there:** A real governed agent platform proves its architecture when switching from SaaS support to hospital intake, Reg E banking disputes, or music sync licensing requires swapping a policy corpus and a tool policy — not rewriting the RAG pipeline, approval gate, or audit ledger.
+
+**Honest scope:** The domain corpora are concise reference SOPs written for realistic portfolio demonstration (HIPAA release windows, Reg E liability tiers, 24-bit/48 kHz stem and split-sheet rules), not legal or medical advice, and pack action tools stay in dry-run mode by default.

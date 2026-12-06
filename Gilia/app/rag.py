@@ -82,16 +82,27 @@ def extract_citations(answer: str, results: list[SearchResult]) -> list[Citation
     return citations
 
 
-def ask(question: str, searcher: HybridSearcher, settings: Settings,
-        top_k: int = 5) -> AskResponse:
+def ask(
+    question: str,
+    searcher: HybridSearcher,
+    settings: Settings,
+    top_k: int = 5,
+    *,
+    system: str | None = None,
+    min_cosine: float | None = None,
+) -> AskResponse:
+    threshold = (
+        settings.ask_min_cosine if min_cosine is None else float(min_cosine)
+    )
+    sys_prompt = system or _SYSTEM
     with start_span("rag.ask",
                     {"question": question[:200], "top_k": top_k},
                     settings=settings) as span:
         results = searcher.search(question, top_k=top_k)
         best_cosine = max((r.cosine for r in results), default=0.0)
-        if not results or best_cosine < settings.ask_min_cosine:
+        if not results or best_cosine < threshold:
             span.set_output(refused=True, best_cosine=round(best_cosine, 4),
-                            threshold=settings.ask_min_cosine)
+                            threshold=threshold)
             return AskResponse(
                 question=question,
                 answer=REFUSAL_MESSAGE,
@@ -101,7 +112,7 @@ def ask(question: str, searcher: HybridSearcher, settings: Settings,
             )
         prompt = build_prompt(question, results)
         answer_text, provider_name, latency_ms = generate_with_fallback(
-            settings, prompt, system=_SYSTEM
+            settings, prompt, system=sys_prompt
         )
         citations = extract_citations(answer_text, results)
         span.set_output(

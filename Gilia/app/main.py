@@ -30,6 +30,7 @@ from app.config import Settings
 from app.tracing import start_span, start_trace, trace_store, tracing_enabled
 from app.ingestion.pipeline import ingest_directory, ingest_texts
 from app.logging_config import get_logger, setup_logging
+from app.packs import PackManager
 from app.providers.base import ProviderError
 from app.ratelimit import RateLimitMiddleware
 from app.retrieval.embeddings import FakeEmbedder, get_embedder
@@ -90,6 +91,20 @@ class TicketRequest(BaseModel):
     )
 
 
+class PackTicketRequest(BaseModel):
+    title: str
+    body: str = ""
+    approve: bool = Field(
+        default=False,
+        description="Human approval required before the pack's action tool runs.",
+    )
+    actor: str = Field(default="")
+    requested_tool: str | None = Field(
+        default=None,
+        description="Optional override tool name (must still pass pack tool scope).",
+    )
+
+
 # ---------------------------------------------------------------------------
 # App construction (dependencies are injectable for tests)
 # ---------------------------------------------------------------------------
@@ -123,6 +138,9 @@ def create_app(settings: Settings | None = None,
         rerank_model=settings.rerank_model,
     )
     audit_log = AuditLog.from_settings(settings)
+    pack_manager = PackManager(
+        settings=settings, embedder=embedder, audit_log=audit_log,
+    )
     if settings.agent_engine == "graph":
         from app.agent.graph_agent import LangGraphAgent
         agent = LangGraphAgent(
@@ -167,6 +185,7 @@ def create_app(settings: Settings | None = None,
     app.state.searcher = searcher
     app.state.agent = agent
     app.state.audit_log = audit_log
+    app.state.pack_manager = pack_manager
     app.state.answer_cache = answer_cache
     app.state.search_cache = search_cache
     trace_store.configure(
@@ -176,8 +195,8 @@ def create_app(settings: Settings | None = None,
     app.state.trace_store = trace_store
 
     _UNTRACED_PATHS = {
-        "/health", "/usage", "/routing", "/traces", "/evals", "/audit", "/tools",
-        "/docs", "/openapi.json", "/redoc",
+        "/health", "/usage", "/routing", "/traces", "/evals", "/audit",
+        "/tools", "/packs", "/docs", "/openapi.json", "/redoc",
     }
 
     @app.middleware("http")
@@ -273,6 +292,72 @@ def create_app(settings: Settings | None = None,
             raise HTTPException(status_code=404,
                                 detail=f"No trace found with id '{trace_id}'.")
         return found
+
+    @app.get("/packs", dependencies=[Depends(require_key)])
+    def list_packs() -> dict:
+        """All governed domain packs registered on the platform."""
+        return {"packs": pack_manager.list_packs()}
+
+    @app.post("/packs/{pack_name}/ask", dependencies=[Depends(require_key)])
+    def pack_ask(pack_name: str, payload: AskRequest) -> dict:
+        """Citation-first RAG over one domain pack's approved corpus."""
+        try:
+            runtime = pack_manager.get(pack_name)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        try:
+            response = runtime.ask(payload.question, top_k=payload.top_k)
+        except ProviderError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        return {
+            "pack": runtime.spec.name,
+            "domain": runtime.spec.domain,
+            "question": response.question,
+            "answer": response.answer,
+            "refused": response.refused,
+            "provider": response.provider,
+            "latency_ms": response.latency_ms,
+            "citations": [
+                {"source": c.source, "chunk_id": c.chunk_id,
+                 "snippet": c.snippet}
+                for c in response.citations
+            ],
+        }
+
+    @app.post("/packs/{pack_name}/tickets", dependencies=[Depends(require_key)])
+    def pack_ticket(
+        pack_name: str,
+        payload: PackTicketRequest,
+        x_actor: str | None = Header(default=None),
+    ) -> dict:
+        """Run a domain pack's governed ticket workflow behind human approval."""
+        try:
+            runtime = pack_manager.get(pack_name)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        actor_id = (payload.actor or x_actor or "api").strip() or "api"
+        try:
+            result = runtime.process_ticket(
+                title=payload.title,
+                body=payload.body,
+                approve=payload.approve,
+                actor=actor_id,
+                requested_tool=payload.requested_tool,
+            )
+        except ToolPermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        return {
+            "pack": runtime.spec.name,
+            "domain": runtime.spec.domain,
+            "ticket": {"title": payload.title, "body": payload.body},
+            "category": result.category,
+            "priority": result.priority,
+            "draft": result.draft,
+            "sources": result.sources,
+            "status": result.status,
+            "action": result.action,
+            "steps": result.steps,
+        }
 
     @app.get("/tools", dependencies=[Depends(require_key)])
     def list_tools() -> dict:
