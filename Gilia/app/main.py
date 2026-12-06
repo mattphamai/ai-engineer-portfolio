@@ -36,6 +36,7 @@ from app.retrieval.embeddings import FakeEmbedder, get_embedder
 from app.retrieval.search import HybridSearcher
 from app.retrieval.store import InMemoryStore, PostgresStore
 from app.security import make_api_key_dependency
+from app.tools import DEFAULT_AGENT_SCOPES, ToolPermissionError, policy_for_agent
 
 log = get_logger(__name__)
 
@@ -82,6 +83,10 @@ class TicketRequest(BaseModel):
     actor: str = Field(
         default="",
         description="Optional human or service identity recorded in the audit log.",
+    )
+    notify_slack: bool = Field(
+        default=False,
+        description="When approved, also post an update through slack.post_message.",
     )
 
 
@@ -171,7 +176,7 @@ def create_app(settings: Settings | None = None,
     app.state.trace_store = trace_store
 
     _UNTRACED_PATHS = {
-        "/health", "/usage", "/routing", "/traces", "/evals", "/audit",
+        "/health", "/usage", "/routing", "/traces", "/evals", "/audit", "/tools",
         "/docs", "/openapi.json", "/redoc",
     }
 
@@ -268,6 +273,21 @@ def create_app(settings: Settings | None = None,
             raise HTTPException(status_code=404,
                                 detail=f"No trace found with id '{trace_id}'.")
         return found
+
+    @app.get("/tools", dependencies=[Depends(require_key)])
+    def list_tools() -> dict:
+        """Registered platform tools and active per-agent permission scopes."""
+        policies = {
+            name: sorted(tools)
+            for name, tools in sorted(DEFAULT_AGENT_SCOPES.items())
+        }
+        policies["support_ops"] = sorted(
+            policy_for_agent("support_ops", settings.agent_allowed_tools).allowed_tools
+        )
+        return {
+            "tools": agent.tools.registry.list_specs(),
+            "policies": policies,
+        }
 
     @app.get("/audit", dependencies=[Depends(require_key)])
     def list_audit_entries(
@@ -511,12 +531,16 @@ def create_app(settings: Settings | None = None,
         """Run the support-ops agent on one ticket. Without approve=true
         the agent classifies, retrieves, and drafts — but takes NO action."""
         actor_id = (payload.actor or x_actor or "api").strip() or "api"
-        result = agent.process_ticket(
-            title=payload.title,
-            body=payload.body,
-            approve=payload.approve,
-            actor=actor_id,
-        )
+        try:
+            result = agent.process_ticket(
+                title=payload.title,
+                body=payload.body,
+                approve=payload.approve,
+                actor=actor_id,
+                notify_slack=payload.notify_slack,
+            )
+        except ToolPermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
         return {
             "ticket": {"title": payload.title, "body": payload.body},
             "category": result.category,

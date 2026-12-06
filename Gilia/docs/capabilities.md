@@ -21,3 +21,13 @@ Every capability in Gilia exists to solve a concrete problem in governed AI oper
 **Why it is there:** In regulated or high-stakes workflows (healthcare, banking, customer refunds), runtime logs that roll over after a few hundred requests are not an audit trail. Teams and auditors need a durable answer to "what did the agent see, did a human approve it, what did it touch, and has anyone edited the record afterward?"
 
 **Honest scope:** Hash chaining detects accidental corruption or silent edits/deletions inside the ledger file; in a multi-host production deployment, the ledger head hash would also be anchored in write-once object storage or an external append-only database so a host administrator could not rewrite the entire file from entry 1.
+
+---
+
+## Tool Scoping (`app/tools.py`, `GET /tools`)
+
+**What it does:** Every tool in Gilia (`kb.search`, `github.create_issue`, `github.post_comment`, `slack.list_channels`, `slack.post_message`, and domain-pack tools) is registered in a central `ToolRegistry` with a `mutating` flag, and every agent runs behind a `ScopedToolRunner` paired with an explicit `AgentToolPolicy` allowlist. Before a tool handler executes, `ScopedToolRunner.invoke()` enforces two checks in Python code: (1) is this tool in this specific agent's `allowed_tools` set, and (2) if the tool mutates external state (`mutating=True`), was explicit human approval (`approved=True`) passed? Failing either check raises `ToolPermissionError` (`403` over HTTP), prevents the connector from running, and appends a `tool_denied` event to the audit log. Read-only agents (`research`, `triage_readonly`, `compliance_reviewer`) only receive `kb.search`; `support_ops` can also be narrowed at runtime via `AGENT_ALLOWED_TOOLS`.
+
+**Why it is there:** Prompt instructions like "do not call write tools" are suggestions, not security boundaries. Enforcing per-agent tool allowlists and approval checks inside the tool runner guarantees a read-only research or triage agent physically cannot file tickets or post to Slack even under prompt injection or buggy orchestration code.
+
+**Honest scope:** Tool scoping governs calls routed through Gilia's `ScopedToolRunner` in-process; it is an application-level capability guard, not OS-level sandboxing of arbitrary third-party Python code.

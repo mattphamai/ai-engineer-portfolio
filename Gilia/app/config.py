@@ -89,6 +89,7 @@ class Settings:
     agent_dry_run: bool = True
     agent_engine: str = "loop"  # loop (hand-rolled) | graph (LangGraph)
     agent_classifier: str = "rules"
+    agent_allowed_tools: str = ""  # comma-separated override; empty = default scope
     router_cooldown_seconds: int = 30
     router_max_cooldown_seconds: int = 300
     router_token_budget: int = 0  # 0 = no budget cap  # rules (deterministic) | llm (structured)
@@ -148,6 +149,7 @@ class Settings:
             agent_dry_run=_env_bool("AGENT_DRY_RUN", True),
             agent_engine=_env("AGENT_ENGINE", "loop").strip().lower(),
             agent_classifier=_env("AGENT_CLASSIFIER", "rules").strip().lower(),
+            agent_allowed_tools=_env("AGENT_ALLOWED_TOOLS"),
             router_cooldown_seconds=_env_int("ROUTER_COOLDOWN_SECONDS", 30),
             router_max_cooldown_seconds=_env_int(
                 "ROUTER_MAX_COOLDOWN_SECONDS", 300),

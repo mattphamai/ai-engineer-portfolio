@@ -16,10 +16,18 @@ from app.agent.classify_llm import classify_ticket_llm
 from app.agent.github_client import GitHubIssuesClient
 from app.audit import AuditLog, sha256_text
 from app.config import Settings
+from app.connectors.slack_client import SlackClient
 from app.logging_config import get_logger
 from app.providers.base import ProviderError
 from app.providers.factory import generate_with_fallback
 from app.retrieval.search import HybridSearcher
+from app.tools import (
+    AgentToolPolicy,
+    ScopedToolRunner,
+    ToolRegistry,
+    build_default_registry,
+    policy_for_agent,
+)
 from app.tracing import start_span
 
 log = get_logger(__name__)
@@ -41,8 +49,11 @@ class AgentResult:
 class SupportAgent:
     def __init__(self, searcher: HybridSearcher, settings: Settings,
                  github: GitHubIssuesClient | None = None,
+                 slack: SlackClient | None = None,
                  audit_log: AuditLog | None = None,
-                 agent_name: str = "support_ops") -> None:
+                 agent_name: str = "support_ops",
+                 tool_registry: ToolRegistry | None = None,
+                 tool_policy: AgentToolPolicy | None = None) -> None:
         self.searcher = searcher
         self.settings = settings
         self.agent_name = agent_name
@@ -51,6 +62,23 @@ class SupportAgent:
             token=settings.github_token,
             repo=settings.github_repo,
             dry_run=settings.agent_dry_run,
+        )
+        self.slack = slack or SlackClient(
+            token=settings.slack_bot_token,
+            channel=settings.slack_channel,
+            dry_run=settings.slack_dry_run,
+        )
+        registry = tool_registry or build_default_registry(
+            searcher=self.searcher, github=self.github, slack=self.slack,
+        )
+        policy = tool_policy or policy_for_agent(
+            agent_name, settings.agent_allowed_tools,
+        )
+        self.tools = ScopedToolRunner(
+            registry=registry,
+            policy=policy,
+            audit_log=self.audit_log,
+            settings=settings,
         )
 
     # -- steps ------------------------------------------------------------
@@ -73,12 +101,17 @@ class SupportAgent:
                             classifier="rules")
             return category, priority
 
-    def _retrieve(self, title: str, body: str, steps: list[str]):
+    def _retrieve(self, title: str, body: str, steps: list[str], *,
+                  actor: str = "api"):
         with start_span("agent.retrieve", {
             "top_k": MAX_DRAFT_SOURCES,
             "min_cosine": self.settings.ask_min_cosine,
         }, settings=self.settings) as span:
             query = f"{title} {body}".strip()
+            if not self.tools.policy.allows("kb.search"):
+                # Delegate to the runner so the denial is audited uniformly.
+                self.tools.invoke("kb.search", actor=actor, raw_input=query,
+                                  query=query, top_k=MAX_DRAFT_SOURCES)
             results = self.searcher.search(query, top_k=MAX_DRAFT_SOURCES)
             kept = [r for r in results if r.cosine >= self.settings.ask_min_cosine]
             steps.append(f"retrieve: {len(results)} candidates, "
@@ -149,33 +182,44 @@ class SupportAgent:
 
     def _act(self, category: str, priority: str, title: str,
              draft: str, steps: list[str], *,
+             approve: bool = True,
+             notify_slack: bool = False,
              actor: str = "api",
              sources: list[str] | None = None) -> dict:
         with start_span("agent.act", {
             "tool": "github.create_issue",
+            "notify_slack": notify_slack,
             "category": category,
             "priority": priority,
         }, settings=self.settings) as span:
             issue_title = f"[{category}/{priority}] {title}"
             labels = [category, f"priority:{priority}"]
-            action = self.github.create_issue(
-                title=issue_title, body=draft, labels=labels,
+            action = self.tools.invoke(
+                "github.create_issue",
+                approved=approve,
+                actor=actor,
+                raw_input=title,
+                sources=sources,
+                title=issue_title,
+                body=draft,
+                labels=labels,
             )
             dry = bool(action.get("dry_run"))
             steps.append(f"act: create_issue (dry_run={action.get('dry_run')})")
+            if notify_slack:
+                slack_out = self.tools.invoke(
+                    "slack.post_message",
+                    approved=approve,
+                    actor=actor,
+                    raw_input=title,
+                    sources=sources,
+                    text=f"Ticket handled: {issue_title}",
+                )
+                action = {**action, "slack": slack_out}
+                steps.append(
+                    f"act: slack.post_message (dry_run={slack_out.get('dry_run')})"
+                )
             span.set_output(dry_run=dry)
-            self.audit_log.record(
-                agent=self.agent_name,
-                event_type="tool_call",
-                decision="allowed",
-                raw_input=title,
-                actor=actor,
-                approved=True,
-                sources=sources,
-                tool="github.create_issue",
-                dry_run=dry,
-                details={"issue_title": issue_title, "labels": labels},
-            )
             return action
 
     def _record_run_audit(
@@ -210,7 +254,8 @@ class SupportAgent:
     # -- main loop ----------------------------------------------------------
     def process_ticket(self, title: str, body: str = "",
                        approve: bool = False,
-                       actor: str = "api") -> AgentResult:
+                       actor: str = "api",
+                       notify_slack: bool = False) -> AgentResult:
         with start_span("agent.ticket", {
             "title": title[:200],
             "approve": approve,
@@ -218,7 +263,7 @@ class SupportAgent:
         }, settings=self.settings) as span:
             steps: list[str] = []
             category, priority = self._classify(title, body, steps)
-            results = self._retrieve(title, body, steps)
+            results = self._retrieve(title, body, steps, actor=actor)
             draft = self._draft(title, body, results, steps)
             sources = [r.chunk.source for r in results]
 
@@ -236,8 +281,11 @@ class SupportAgent:
                 )
                 return out
 
-            action = self._act(category, priority, title, draft, steps,
-                               actor=actor, sources=sources)
+            action = self._act(
+                category, priority, title, draft, steps,
+                approve=approve, notify_slack=notify_slack,
+                actor=actor, sources=sources,
+            )
             span.set_output(category=category, priority=priority,
                             status="acted", sources=sources)
             out = AgentResult(category, priority, draft, sources,

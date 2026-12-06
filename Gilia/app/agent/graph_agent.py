@@ -27,7 +27,9 @@ from app.agent.agent import AgentResult, SupportAgent
 from app.agent.github_client import GitHubIssuesClient
 from app.audit import AuditLog
 from app.config import Settings
+from app.connectors.slack_client import SlackClient
 from app.retrieval.search import HybridSearcher
+from app.tools import AgentToolPolicy, ToolRegistry
 from app.tracing import start_span
 
 
@@ -35,6 +37,7 @@ class TicketState(TypedDict, total=False):
     title: str
     body: str
     approve: bool
+    notify_slack: bool
     actor: str
     steps: Annotated[list[str], operator.add]
     category: str
@@ -51,14 +54,19 @@ class LangGraphAgent:
 
     def __init__(self, searcher: HybridSearcher, settings: Settings,
                  github: GitHubIssuesClient | None = None,
+                 slack: SlackClient | None = None,
                  audit_log: AuditLog | None = None,
-                 agent_name: str = "support_ops") -> None:
+                 agent_name: str = "support_ops",
+                 tool_registry: ToolRegistry | None = None,
+                 tool_policy: AgentToolPolicy | None = None) -> None:
         # The hand-rolled agent does the actual step work; the graph
         # only routes between its methods.
         self._impl = SupportAgent(
-            searcher=searcher, settings=settings, github=github,
+            searcher=searcher, settings=settings, github=github, slack=slack,
             audit_log=audit_log, agent_name=agent_name,
+            tool_registry=tool_registry, tool_policy=tool_policy,
         )
+        self.tools = self._impl.tools
         self.settings = settings
         self.graph = self._build_graph()
 
@@ -71,7 +79,10 @@ class LangGraphAgent:
 
     def _retrieve_node(self, state: TicketState) -> dict:
         steps: list[str] = []
-        results = self._impl._retrieve(state["title"], state["body"], steps)
+        results = self._impl._retrieve(
+            state["title"], state["body"], steps,
+            actor=state.get("actor", "api"),
+        )
         return {"results": results,
                 "sources": [r.chunk.source for r in results],
                 "steps": steps}
@@ -94,6 +105,8 @@ class LangGraphAgent:
         action = self._impl._act(
             state["category"], state["priority"], state["title"],
             state["draft"], steps,
+            approve=bool(state.get("approve", False)),
+            notify_slack=bool(state.get("notify_slack", False)),
             actor=state.get("actor", "api"),
             sources=state.get("sources", []),
         )
@@ -123,7 +136,8 @@ class LangGraphAgent:
     # -- public API (identical shape to SupportAgent.process_ticket) -------
     def process_ticket(self, title: str, body: str = "",
                        approve: bool = False,
-                       actor: str = "api") -> AgentResult:
+                       actor: str = "api",
+                       notify_slack: bool = False) -> AgentResult:
         with start_span("agent.ticket", {
             "title": title[:200],
             "approve": approve,
@@ -131,7 +145,7 @@ class LangGraphAgent:
         }, settings=self.settings) as span:
             final = self.graph.invoke({
                 "title": title, "body": body, "approve": approve,
-                "actor": actor, "steps": [],
+                "notify_slack": notify_slack, "actor": actor, "steps": [],
             })
             sources = final.get("sources", [])
             span.set_output(category=final["category"],
