@@ -25,6 +25,7 @@ from langgraph.graph import END, START, StateGraph
 
 from app.agent.agent import AgentResult, SupportAgent
 from app.agent.github_client import GitHubIssuesClient
+from app.audit import AuditLog
 from app.config import Settings
 from app.retrieval.search import HybridSearcher
 from app.tracing import start_span
@@ -34,6 +35,7 @@ class TicketState(TypedDict, total=False):
     title: str
     body: str
     approve: bool
+    actor: str
     steps: Annotated[list[str], operator.add]
     category: str
     priority: str
@@ -48,11 +50,15 @@ class LangGraphAgent:
     """Drop-in twin of SupportAgent, driven by a compiled StateGraph."""
 
     def __init__(self, searcher: HybridSearcher, settings: Settings,
-                 github: GitHubIssuesClient | None = None) -> None:
+                 github: GitHubIssuesClient | None = None,
+                 audit_log: AuditLog | None = None,
+                 agent_name: str = "support_ops") -> None:
         # The hand-rolled agent does the actual step work; the graph
         # only routes between its methods.
-        self._impl = SupportAgent(searcher=searcher, settings=settings,
-                                  github=github)
+        self._impl = SupportAgent(
+            searcher=searcher, settings=settings, github=github,
+            audit_log=audit_log, agent_name=agent_name,
+        )
         self.settings = settings
         self.graph = self._build_graph()
 
@@ -88,6 +94,8 @@ class LangGraphAgent:
         action = self._impl._act(
             state["category"], state["priority"], state["title"],
             state["draft"], steps,
+            actor=state.get("actor", "api"),
+            sources=state.get("sources", []),
         )
         return {"status": "acted", "action": action, "steps": steps}
 
@@ -114,21 +122,23 @@ class LangGraphAgent:
 
     # -- public API (identical shape to SupportAgent.process_ticket) -------
     def process_ticket(self, title: str, body: str = "",
-                       approve: bool = False) -> AgentResult:
+                       approve: bool = False,
+                       actor: str = "api") -> AgentResult:
         with start_span("agent.ticket", {
             "title": title[:200],
             "approve": approve,
             "engine": "graph",
         }, settings=self.settings) as span:
             final = self.graph.invoke({
-                "title": title, "body": body, "approve": approve, "steps": [],
+                "title": title, "body": body, "approve": approve,
+                "actor": actor, "steps": [],
             })
             sources = final.get("sources", [])
             span.set_output(category=final["category"],
                             priority=final["priority"],
                             status=final["status"],
                             sources=sources)
-            return AgentResult(
+            out = AgentResult(
                 category=final["category"],
                 priority=final["priority"],
                 draft=final["draft"],
@@ -137,3 +147,8 @@ class LangGraphAgent:
                 action=final.get("action"),
                 steps=final.get("steps", []),
             )
+            self._impl._record_run_audit(
+                title=title, body=body, approve=approve, actor=actor,
+                engine="graph", result=out,
+            )
+            return out

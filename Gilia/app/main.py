@@ -15,7 +15,7 @@ from __future__ import annotations
 import os
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
@@ -24,6 +24,7 @@ from app import rag, summarize
 from app.agent.agent import SupportAgent
 from app.agent.classify import classify_ticket
 from app.agent.classify_llm import classify_ticket_llm
+from app.audit import AuditLog
 from app.cache import AnswerCache, ResponseCache
 from app.config import Settings
 from app.tracing import start_span, start_trace, trace_store, tracing_enabled
@@ -78,6 +79,10 @@ class TicketRequest(BaseModel):
         default=False,
         description="Human approval: the agent only 'acts' when true.",
     )
+    actor: str = Field(
+        default="",
+        description="Optional human or service identity recorded in the audit log.",
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -112,11 +117,16 @@ def create_app(settings: Settings | None = None,
         rerank_enabled=settings.rerank_enabled,
         rerank_model=settings.rerank_model,
     )
+    audit_log = AuditLog.from_settings(settings)
     if settings.agent_engine == "graph":
         from app.agent.graph_agent import LangGraphAgent
-        agent = LangGraphAgent(searcher=searcher, settings=settings)
+        agent = LangGraphAgent(
+            searcher=searcher, settings=settings, audit_log=audit_log,
+        )
     else:
-        agent = SupportAgent(searcher=searcher, settings=settings)
+        agent = SupportAgent(
+            searcher=searcher, settings=settings, audit_log=audit_log,
+        )
     require_key = make_api_key_dependency(settings)
     answer_cache = AnswerCache(
         ttl_seconds=settings.cache_ttl_seconds,
@@ -151,6 +161,7 @@ def create_app(settings: Settings | None = None,
     app.state.store = store
     app.state.searcher = searcher
     app.state.agent = agent
+    app.state.audit_log = audit_log
     app.state.answer_cache = answer_cache
     app.state.search_cache = search_cache
     trace_store.configure(
@@ -160,7 +171,7 @@ def create_app(settings: Settings | None = None,
     app.state.trace_store = trace_store
 
     _UNTRACED_PATHS = {
-        "/health", "/usage", "/routing", "/traces", "/evals",
+        "/health", "/usage", "/routing", "/traces", "/evals", "/audit",
         "/docs", "/openapi.json", "/redoc",
     }
 
@@ -169,7 +180,8 @@ def create_app(settings: Settings | None = None,
         path = request.url.path
         if (path in _UNTRACED_PATHS
                 or path.startswith("/traces/")
-                or path.startswith("/evals/")):
+                or path.startswith("/evals/")
+                or path.startswith("/audit/")):
             return await call_next(request)
         op_name = path.strip("/").replace("/", ".") or "root"
         incoming_id = request.headers.get("X-Trace-Id")
@@ -256,6 +268,29 @@ def create_app(settings: Settings | None = None,
             raise HTTPException(status_code=404,
                                 detail=f"No trace found with id '{trace_id}'.")
         return found
+
+    @app.get("/audit", dependencies=[Depends(require_key)])
+    def list_audit_entries(
+        limit: int = Query(100, ge=1, le=500),
+        agent_name: str | None = Query(default=None, alias="agent"),
+        event_type: str | None = Query(default=None),
+        decision: str | None = Query(default=None),
+    ) -> dict:
+        """Durable governance audit trail of agent runs and tool calls."""
+        return {
+            "entries": audit_log.list(
+                limit=limit,
+                agent=agent_name,
+                event_type=event_type,
+                decision=decision,
+            ),
+            "total": audit_log.count(),
+        }
+
+    @app.get("/audit/verify", dependencies=[Depends(require_key)])
+    def verify_audit_chain() -> dict:
+        """Recompute every SHA-256 link in the audit ledger to detect tampering."""
+        return audit_log.verify()
 
     @app.get("/evals")
     def eval_runs() -> dict:
@@ -469,11 +504,18 @@ def create_app(settings: Settings | None = None,
 
     # ------------------------------------------------------------------
     @app.post("/agent/tickets", dependencies=[Depends(require_key)])
-    def process_ticket(payload: TicketRequest) -> dict:
+    def process_ticket(
+        payload: TicketRequest,
+        x_actor: str | None = Header(default=None),
+    ) -> dict:
         """Run the support-ops agent on one ticket. Without approve=true
         the agent classifies, retrieves, and drafts — but takes NO action."""
+        actor_id = (payload.actor or x_actor or "api").strip() or "api"
         result = agent.process_ticket(
-            title=payload.title, body=payload.body, approve=payload.approve,
+            title=payload.title,
+            body=payload.body,
+            approve=payload.approve,
+            actor=actor_id,
         )
         return {
             "ticket": {"title": payload.title, "body": payload.body},

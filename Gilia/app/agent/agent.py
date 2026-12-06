@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from app.agent.classify import classify_ticket
 from app.agent.classify_llm import classify_ticket_llm
 from app.agent.github_client import GitHubIssuesClient
+from app.audit import AuditLog, sha256_text
 from app.config import Settings
 from app.logging_config import get_logger
 from app.providers.base import ProviderError
@@ -39,9 +40,13 @@ class AgentResult:
 
 class SupportAgent:
     def __init__(self, searcher: HybridSearcher, settings: Settings,
-                 github: GitHubIssuesClient | None = None) -> None:
+                 github: GitHubIssuesClient | None = None,
+                 audit_log: AuditLog | None = None,
+                 agent_name: str = "support_ops") -> None:
         self.searcher = searcher
         self.settings = settings
+        self.agent_name = agent_name
+        self.audit_log = audit_log or AuditLog.from_settings(settings)
         self.github = github or GitHubIssuesClient(
             token=settings.github_token,
             repo=settings.github_repo,
@@ -143,24 +148,69 @@ class SupportAgent:
             return "approved"
 
     def _act(self, category: str, priority: str, title: str,
-             draft: str, steps: list[str]) -> dict:
+             draft: str, steps: list[str], *,
+             actor: str = "api",
+             sources: list[str] | None = None) -> dict:
         with start_span("agent.act", {
             "tool": "github.create_issue",
             "category": category,
             "priority": priority,
         }, settings=self.settings) as span:
             issue_title = f"[{category}/{priority}] {title}"
+            labels = [category, f"priority:{priority}"]
             action = self.github.create_issue(
-                title=issue_title, body=draft,
-                labels=[category, f"priority:{priority}"],
+                title=issue_title, body=draft, labels=labels,
             )
+            dry = bool(action.get("dry_run"))
             steps.append(f"act: create_issue (dry_run={action.get('dry_run')})")
-            span.set_output(dry_run=bool(action.get("dry_run")))
+            span.set_output(dry_run=dry)
+            self.audit_log.record(
+                agent=self.agent_name,
+                event_type="tool_call",
+                decision="allowed",
+                raw_input=title,
+                actor=actor,
+                approved=True,
+                sources=sources,
+                tool="github.create_issue",
+                dry_run=dry,
+                details={"issue_title": issue_title, "labels": labels},
+            )
             return action
+
+    def _record_run_audit(
+        self,
+        *,
+        title: str,
+        body: str,
+        approve: bool,
+        actor: str,
+        engine: str,
+        result: AgentResult,
+    ) -> None:
+        self.audit_log.record(
+            agent=self.agent_name,
+            event_type="agent_run",
+            decision=result.status,
+            raw_input=f"{title}\n{body}".strip(),
+            actor=actor,
+            approved=approve,
+            sources=result.sources,
+            tool="github.create_issue" if result.action else None,
+            dry_run=(bool(result.action.get("dry_run"))
+                     if result.action else None),
+            details={
+                "engine": engine,
+                "category": result.category,
+                "priority": result.priority,
+                "draft_sha256": sha256_text(result.draft),
+            },
+        )
 
     # -- main loop ----------------------------------------------------------
     def process_ticket(self, title: str, body: str = "",
-                       approve: bool = False) -> AgentResult:
+                       approve: bool = False,
+                       actor: str = "api") -> AgentResult:
         with start_span("agent.ticket", {
             "title": title[:200],
             "approve": approve,
@@ -178,11 +228,22 @@ class SupportAgent:
                     log.info("ticket processed, awaiting approval: %s", title)
                 span.set_output(category=category, priority=priority,
                                 status=decision, sources=sources)
-                return AgentResult(category, priority, draft, sources,
-                                   status=decision, action=None, steps=steps)
+                out = AgentResult(category, priority, draft, sources,
+                                  status=decision, action=None, steps=steps)
+                self._record_run_audit(
+                    title=title, body=body, approve=approve, actor=actor,
+                    engine="loop", result=out,
+                )
+                return out
 
-            action = self._act(category, priority, title, draft, steps)
+            action = self._act(category, priority, title, draft, steps,
+                               actor=actor, sources=sources)
             span.set_output(category=category, priority=priority,
                             status="acted", sources=sources)
-            return AgentResult(category, priority, draft, sources,
-                               status="acted", action=action, steps=steps)
+            out = AgentResult(category, priority, draft, sources,
+                              status="acted", action=action, steps=steps)
+            self._record_run_audit(
+                title=title, body=body, approve=approve, actor=actor,
+                engine="loop", result=out,
+            )
+            return out

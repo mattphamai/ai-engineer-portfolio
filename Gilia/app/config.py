@@ -77,6 +77,9 @@ class Settings:
     langfuse_secret_key: str = ""
     langfuse_host: str = "https://cloud.langfuse.com"
 
+    # Audit log — append-only hash-chained JSONL (empty = data/audit/audit.jsonl)
+    audit_log_path: str = ""
+
     # Agent / GitHub
     github_token: str = ""
     github_repo: str = ""  # "owner/repo" the agent files tickets into
@@ -136,6 +139,7 @@ class Settings:
             langfuse_public_key=_env("LANGFUSE_PUBLIC_KEY"),
             langfuse_secret_key=_env("LANGFUSE_SECRET_KEY"),
             langfuse_host=_env("LANGFUSE_HOST", "https://cloud.langfuse.com"),
+            audit_log_path=_env("GILIA_AUDIT_LOG"),
             github_token=_env("GITHUB_TOKEN"),
             github_repo=_env("GITHUB_REPO"),
             slack_bot_token=_env("SLACK_BOT_TOKEN"),

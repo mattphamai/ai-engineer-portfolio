@@ -20,8 +20,13 @@ from app.retrieval.store import InMemoryStore  # noqa: E402
 KB_DIR = PROJECT_ROOT / "data" / "sample_kb"
 
 
+@pytest.fixture(autouse=True)
+def _isolated_audit_env(tmp_path, monkeypatch):
+    monkeypatch.setenv("GILIA_AUDIT_LOG", str(tmp_path / "audit.jsonl"))
+
+
 @pytest.fixture()
-def settings() -> Settings:
+def settings(tmp_path) -> Settings:
     return Settings(
         llm_provider="fake",
         llm_fallbacks="",
@@ -32,6 +37,7 @@ def settings() -> Settings:
         chunk_size=800,
         chunk_overlap=120,
         ask_min_cosine=0.20,
+        audit_log_path=str(tmp_path / "audit.jsonl"),
     )
 
 
