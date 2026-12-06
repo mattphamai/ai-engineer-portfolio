@@ -1,0 +1,11 @@
+# Local bring-up only (Dec 5): LocalGuide owns host ports 8000 and 5432,
+# so Gilia's API moves to 8001 and its database to 5433 on the host.
+# Inside the compose network nothing changes. Delete this file to go back
+# to the stock ports from docker-compose.yml.
+services:
+  app:
+    ports: !override
+      - "8001:8000"
+  db:
+    ports: !override
+      - "5433:5432"
