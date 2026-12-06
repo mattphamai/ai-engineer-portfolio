@@ -62,6 +62,8 @@ class Settings:
 
     # App security / limits
     api_key: str = ""  # GILIA_API_KEY; empty = auth disabled (dev mode)
+    mcp_api_key: str = ""  # GILIA_MCP_API_KEY; shared secret for MCP tools
+    mcp_tokens: str = ""  # GILIA_MCP_TOKENS; "client:secret:scope1+scope2,..."
     rate_limit_per_min: int = 120
 
     # Caching (M5) — /ask answers, exact + semantic; cleared on ingest
@@ -128,6 +130,8 @@ class Settings:
             ollama_host=_env("OLLAMA_HOST", "http://localhost:11434"),
             ollama_model=_env("OLLAMA_MODEL", "gpt-oss:120b"),
             api_key=_env("GILIA_API_KEY"),
+            mcp_api_key=_env("GILIA_MCP_API_KEY"),
+            mcp_tokens=_env("GILIA_MCP_TOKENS"),
             rate_limit_per_min=_env_int("RATE_LIMIT_PER_MIN", 120),
             cache_enabled=_env_bool("CACHE_ENABLED", True),
             cache_ttl_seconds=_env_int("CACHE_TTL_SECONDS", 300),

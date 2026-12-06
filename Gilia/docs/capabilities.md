@@ -31,3 +31,13 @@ Every capability in Gilia exists to solve a concrete problem in governed AI oper
 **Why it is there:** Prompt instructions like "do not call write tools" are suggestions, not security boundaries. Enforcing per-agent tool allowlists and approval checks inside the tool runner guarantees a read-only research or triage agent physically cannot file tickets or post to Slack even under prompt injection or buggy orchestration code.
 
 **Honest scope:** Tool scoping governs calls routed through Gilia's `ScopedToolRunner` in-process; it is an application-level capability guard, not OS-level sandboxing of arbitrary third-party Python code.
+
+---
+
+## MCP Authentication (`mcp_server/auth.py`, `mcp_server/server.py`)
+
+**What it does:** Authenticates and scopes clients calling Gilia's Model Context Protocol (MCP) server across both stdio and HTTP/SSE transports. When `GILIA_MCP_API_KEY` (shared read+write secret) or `GILIA_MCP_TOKENS` (`client_id:secret:scope1+scope2`, such as `ide:tok_ro:read,ops:tok_rw:read+write`) is set, every MCP tool invocation verifies the caller's secret using constant-time `hmac.compare_digest` and checks whether the caller's scopes allow that tool (`read` covers `search_kb`, `get_ticket_draft`, and `list_slack_channels`; `write` is required for `post_support_update`). Over HTTP/SSE, `MCPAuthMiddleware` validates `Authorization: Bearer <token>` or `X-MCP-Token` headers at the ASGI boundary and rejects bad requests with `401`; over stdio, tokens come from `GILIA_MCP_CLIENT_TOKEN` or `auth_token`. Every rejected token, scope violation, and write-tool call is recorded in the audit log with the MCP client's identity.
+
+**Why it is there:** MCP turns internal knowledge bases and Slack connectors into callable tools for IDEs and external agents. Without authentication and read/write scopes, any connected MCP client could post messages or impersonate an operator without attribution.
+
+**Honest scope:** Tokens are static pre-shared secrets configured via environment variables (like `GILIA_API_KEY`), not a full OAuth 2.1 dynamic client registration server.
