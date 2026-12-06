@@ -1,347 +1,192 @@
-# Gilia — AI Support Operations Platform
+# Gilia — Governed Agent Platform for High-Stakes Operations
 
-A support knowledge system that can **search itself, answer from itself,
-grade itself, and act on tickets through itself** — built as one connected
-system for **$0**: every model, database, and service it uses is a free
-tier or runs locally. No credit card is required for any of it.
+Gilia is a **$0 governed AI agent platform** for workflows where hallucinating policies or firing unscoped tools is unacceptable: **every agent answers strictly from approved documents with `[n]` citations, refuses when evidence falls below threshold, executes only per-agent scoped tools behind explicit human approval, leaves an end-to-end runtime trace plus a SHA-256 hash-chained audit trail, and ships through automated evaluation regression gates.**
 
-It is a portfolio project with a rule: no code here is decoration. Every
-layer runs, is tested offline, and can be explained end to end.
+Built as one platform core powering five domain packs (**SaaS Support Ops**, **Hospital Operations**, **Retail Banking & Reg E Disputes**, **Music Rights & Sync**, and **Media & Broadcast Production**) with zero paid services or credit cards required.
 
-## The four layers
+---
+
+## Architecture at a Glance
 
 ```
-                 ┌────────────────────────────────────────────┐
-   tickets ───►  │ 4. SUPPORT-OPS AGENT (app/agent/)          │
-                 │    classify → retrieve → draft →           │
-                 │    HUMAN APPROVAL GATE → GitHub Issues     │
-                 └──────────────▲─────────────────────────────┘
-                                │ uses
-   question ──►  ┌──────────────┴─────────────────────────────┐
-                 │ 2. RAG ASSISTANT (app/rag.py)              │
-                 │    citation-first answers, refusal when    │
-                 │    evidence is weak                        │
-                 └──────────────▲─────────────────────────────┘
-                                │ uses
-                 ┌──────────────┴─────────────────────────────┐
-                 │ 1. KNOWLEDGE CORE (app/ingestion/,         │
-                 │    app/retrieval/)                         │
-                 │    load → clean → chunk → embed →          │
-                 │    hybrid search (vector + BM25, RRF)      │
-                 │    → optional cross-encoder rerank         │
-                 └────────────────────────────────────────────┘
-   3. EVAL HARNESS (evals/) grades layers 1–2 continuously:
-      golden dataset → recall@k, MRR, faithfulness → CI regression gate
+  React UI · Python SDK · Voice (Whisper/WAV) · Zendesk v2 Webhook · Auth'd MCP
+                                        │
+                                        ▼
+  ┌───────────────────────────────────────────────────────────────────────────┐
+  │ FastAPI Governance Boundary: X-API-Key · Rate Limit · X-Trace-Id · Caches │
+  └─────────────────────────────────────┬─────────────────────────────────────┘
+                                        │
+        ┌───────────────────┬───────────┴───────────┬───────────────────┐
+        ▼                   ▼                       ▼                   ▼
+  Citation RAG      Support-Ops Agent       Research Agent       Multi-Agent Mode
+  (app/rag.py)     Loop + LangGraph Twin   Sub-Query + Gaps    Triage→Research→
+                    (app/agent/)          (kb.search only)    Compliance→Execute
+        │                   │                       │                   │
+        └───────────────────┴───────────┬───────────┴───────────────────┘
+                                        ▼
+  ┌───────────────────────────────────────────────────────────────────────────┐
+  │ Platform Core + 5 Domain Packs (Support · Hospital · Banking · Music · Media) │
+  │  • Multi-format ingest (.md .txt .html .vtt .srt .json) + pgvector + BM25 │
+  │  • Circuit-breaking Model Router + Token Budget:                          │
+  │      Ollama (local) ──► Gemini (free) ──► Groq (free) ──► Claude/Bedrock  │
+  │  • ScopedToolRunner (allowlist + mutation approval check in Python code)  │
+  │  • End-to-End Span Store (/traces) + SHA-256 Audit Ledger (/audit/verify) │
+  │  • 40-Item Golden Eval Harness + CI Gate (recall@5 >= 0.90, MRR >= 0.70)  │
+  └───────────────────────────────────────────────────────────────────────────┘
 ```
 
-### Layer 1 — Knowledge core
-- Loaders for `.md` / `.txt` / `.html` with a cleaning pass and
-  content-hash de-duplication (`app/ingestion/loaders.py`).
-- Chunking on paragraph/sentence boundaries with configurable size and
-  overlap (`app/ingestion/chunking.py`).
-- Embeddings via sentence-transformers, **lazy-loaded** (importing the
-  app never downloads a model). Storage behind one interface:
-  Postgres + **pgvector** in production (`app/db.py`, `db/init.sql`),
-  in-memory for tests and offline evals.
-- **Hybrid search**: vector cosine + BM25 keyword scores fused with
-  Reciprocal Rank Fusion; fused ties break toward the stronger vector
-  match. Optional cross-encoder reranking behind `RERANK_ENABLED`.
+Full Mermaid system & sequence diagrams: [docs/architecture.md](docs/architecture.md).
 
-### Layer 2 — RAG assistant
-- Answers are generated **only** from retrieved chunks, cite their
-  sources with `[n]` markers, and — the important part — **refuse** when
-  the best chunk's similarity is below the evidence threshold
-  (`ASK_MIN_COSINE`). A support bot that says "I don't know" beats one
-  that hallucinates a refund policy.
+---
 
-### Layer 3 — Eval harness (the headline)
-- A hand-built golden dataset (`evals/golden.jsonl`, 16 Q&A items with
-  source labels and expected answer facts).
-- `python -m evals.run` reports per-item and average **recall@5, MRR,
-  and answer faithfulness**, and exits non-zero if the averages fall
-  below the regression thresholds — wired to be a CI gate.
-- Faithfulness has two paths: a deterministic keyword proxy (offline)
-  and an **LLM-as-judge** hook (`--judge`) that uses whichever provider
-  is configured.
-- Current results on the sample KB (offline harness, fake embedder +
-  extractive fake provider): **recall@5 = 1.000, MRR = 1.000**,
-  keyword faithfulness ≈ 0.47 (a real LLM synthesizes multi-fact
-  answers and scores higher; the number is reported, not massaged).
+## Capabilities in Plain Words (What Each One Does & Why It Exists)
 
-### Layer 4 — Support-ops agent
-- Loop: **classify → retrieve → draft → human approval gate → act**.
-- Classification is a deterministic rules baseline (explainable,
-  testable, and the baseline an LLM classifier would be graded against).
-- The approval gate is the design's center: without `approve=true` the
-  agent is read-only — it drafts but cannot touch the ticket system.
-  Every step is recorded in a run trace.
-- Its "hands" are the GitHub Issues API, **dry-run by default**: actions
-  are recorded, not sent. Going live requires `GITHUB_TOKEN` +
-  `GITHUB_REPO` + `AGENT_DRY_RUN=false`.
-- **Two engines, one behavior.** The loop ships in two forms:
-  hand-rolled (`app/agent/agent.py`) and a **LangGraph** state graph
-  (`app/agent/graph_agent.py`) whose nodes delegate to the same step
-  logic, so the two cannot drift apart. A parity test runs both engines
-  on the same ticket and requires identical category, sources, draft,
-  and status. Switch with `AGENT_ENGINE=loop|graph`.
-- The same capabilities are exposed to any MCP client by the **MCP
-  server** (`mcp_server/`, official `mcp` Python package, stdio):
-  `search_kb` and `get_ticket_draft` tools.
+Detailed reference with honest scope boundaries: [docs/capabilities.md](docs/capabilities.md).
 
-### Production layer (M5)
-- **Caching** (`app/cache.py`): two in-memory TTL caches (dependency-
-  free, `CACHE_TTL_SECONDS` / `CACHE_MAX_ENTRIES`, both off entirely
-  with `CACHE_ENABLED=false`). `/search` responses are cached by
-  normalized query + top_k + rerank setting. `/ask` answers are keyed
-  by **provider** + question and cached two ways — exact match on the
-  normalized question, and a **semantic cache** that reuses an answer
-  when a reworded repeat question's embedding clears the similarity
-  threshold (`SEMANTIC_CACHE_THRESHOLD`, default 0.95). Both caches
-  are **cleared on every ingest**, so a cached response never outlives
-  the corpus behind it, and `/search` + `/ask` responses carry an
-  `X-Cache: HIT`/`MISS` header so hits are visible to clients. Live
-  stats for both caches ride along on `/health`.
-- **Tracing** (`app/tracing.py`): optional **Langfuse** traces for
-  `/ask` and the agent. Tracing is **off by default** — sign up for
-  the free tier at https://cloud.langfuse.com (**no credit card**)
-  and set `LANGFUSE_PUBLIC_KEY` + `LANGFUSE_SECRET_KEY` (and
-  optionally `LANGFUSE_HOST`) to turn it on. The SDK is imported
-  lazily behind a guard, so without keys every call is a no-op with
-  the same interface — tests and offline evals send nothing anywhere,
-  and a tracing failure can never break a request.
-- **CI** (`.github/workflows/ci.yml`): GitHub Actions runs the full
-  pytest suite **and** the eval regression gate (`python -m evals.run`
-  fails the build below recall@5 0.90 / MRR 0.70) on every push and PR —
-  both gates fully offline, no keys or model downloads.
-- Already in place from earlier layers: API-key auth, per-IP rate
-  limiting, structured JSON logging, Docker + docker-compose.
+- **Hybrid Knowledge Core & Timecoded Ingestion (`app/ingestion/`, `app/retrieval/`):** Chunks `.md`, `.txt`, `.html`, timecoded `.vtt`/`.srt` captions, and `.json` production cue sheets; embeds with lazy-loaded `sentence-transformers` (`all-MiniLM-L6-v2`) into Postgres + `pgvector`; fuses cosine similarity with BM25 via Reciprocal Rank Fusion (plus optional cross-encoder reranking) so both paraphrases and exact codes (`429`, `ARC-882`, `$50`) rank accurately.
+- **Citation-First RAG & Evidence Refusal (`app/rag.py`):** Generates answers exclusively from retrieved chunks with `[1]`, `[2]` citations and refuses when best cosine similarity falls below `ASK_MIN_COSINE`. Saying *"I don't know"* beats inventing a hospital discharge rule or refund window.
+- **Circuit-Breaking Model Router & Usage Ledger (`app/routing.py`, `app/usage.py`):** Walks a configurable provider chain (`Ollama`, `Gemini`, `Groq`, `Claude`, `AWS Bedrock`, plus offline `Fake`), cooling down `429` or failing lanes automatically and enforcing optional `ROUTER_TOKEN_BUDGET` caps while tracking exact reported tokens at `GET /usage` and `GET /routing`.
+- **Structured Outputs & Map-Reduce Summarization (`app/structured.py`, `app/summarize.py`):** Validates LLM JSON against Pydantic schemas with error-feedback retry (`AGENT_CLASSIFIER=llm`, research planning) and condenses long policy docs or multi-message threads via map-reduce (`POST /summarize`).
+- **Support-Ops Agent — Loop & LangGraph Twins (`app/agent/`):** Runs `classify -> retrieve -> draft -> human approval gate -> act` in both a hand-rolled loop and a parity-tested LangGraph `StateGraph` (`AGENT_ENGINE=loop|graph`). Without `approve=true`, no external tool can run; connectors stay **dry-run by default**.
+- **End-to-End Tracing (`app/tracing.py`, `GET /traces`):** Propagates `X-Trace-Id` and nested `contextvars` spans across retrieval, reranking, router fallbacks, and agent stages into a built-in `$0` ring buffer (`GET /traces/{trace_id}`), plus opt-in Langfuse export when keys are set.
+- **Tamper-Evident Agent Audit Log (`app/audit.py`, `GET /audit`, `GET /audit/verify`):** Appends every agent decision, actor identity (`X-Actor`), evidence source list, approval verdict, and tool call/denial to a disk JSONL ledger chained with SHA-256 (`prev_hash -> entry_hash`) so post-hoc edits or deletions fail `GET /audit/verify`.
+- **Code-Enforced Tool Scoping (`app/tools.py`, `GET /tools`):** Wraps tools in `ScopedToolRunner` paired with per-agent `AgentToolPolicy` allowlists. Out-of-scope calls and unapproved mutating calls raise `ToolPermissionError` (`403`) in Python code before touching any connector and log `tool_denied` to the audit trail.
+- **Authenticated MCP Server (`mcp_server/`):** Exposes `search_kb`, `get_ticket_draft`, `list_slack_channels`, and `post_support_update` over FastMCP (stdio and ASGI SSE) guarded by constant-time `hmac.compare_digest` secrets and per-client `read`/`write` scopes (`GILIA_MCP_API_KEY`, `GILIA_MCP_TOKENS`).
+- **Five Governed Domain Packs (`app/packs/`, `GET /packs`):** Runs **Support**, **Hospital** (intake, discharge, HIPAA ROI, PPE), **Banking** (Reg E disputes, Fedwire cutoffs/callbacks, card freeze, overdraft grace), **Music** (sync licensing, split sheets/royalties, 24-bit/48 kHz stems, sample/AI voice rules), and **Media** (EBU R128/ATSC loudness, archival rights, `.vtt` keynote captions, `.json` cue sheets) on the exact same platform core with cross-pack tool isolation.
+- **Research Agent Mode (`app/agent/research.py`, `POST /agent/research`):** Splits multi-part questions into standalone sub-questions under a read-only `kb.search` scope, retrieves per sub-question across documents, cites covered findings, and explicitly lists uncovered sub-questions (`gaps`) instead of guessing.
+- **Multi-Agent Mode (`app/agent/multi.py`, `POST /agent/multi`):** Enforces separation of duties across four scoped specialists (`triage_specialist`, `evidence_researcher`, `compliance_reviewer`, `action_executor`). `compliance_reviewer` verifies citation bounds and policy rules and can veto execution (`blocked_by_compliance`) even when `approve=true`.
+- **Voice Mode (`app/voice.py`, `POST /voice/ask`):** `$0` audio/transcript interface pairing Groq's free-tier Whisper STT (plus offline RIFF/WAV inspection) with governed RAG, natural spoken citation attribution (`"According to refunds: ..."`), and zero-dependency 16 kHz PCM WAV synthesis.
+- **Python SDK (`gilia_sdk/`) & Zendesk v2 Adapter (`app/connectors/zendesk.py`):** Typed zero-extra-dependency `GiliaClient` over `httpx`, plus `POST /adapters/zendesk/webhook` (HMAC signature verification, private internal notes by default, customer-public replies only when approved + backed by KB evidence).
+- **Eval Harness, Storage & Dashboard (`evals/`):** 40-question golden dataset gating CI at `recall@5 >= 0.90` and `MRR >= 0.70`, persistent run history (`--save`), and an HTML review page (`GET /evals/dashboard`).
 
-## The $0 LLM stack — three free providers, one interface, one cloud adapter
+---
 
-All LLM access goes through a provider abstraction
-(`app/providers/`): one `generate()` interface, plain httpx REST calls,
-no vendor SDKs. `LLM_PROVIDER` picks the primary; `LLM_FALLBACKS` lists
-what to try next. A missing key never crashes anything — the provider is
-skipped with a clear message, and if none are available the error tells
-you exactly what to set.
+## Two First-Class Execution Paths (Both `$0`, Both Proven)
 
-| Provider | Cost | Get it | Strength |
-|---|---|---|---|
-| **Gemini** (AI Studio) | Free tier, **no card** | https://aistudio.google.com/apikey | Smartest free answers, 1M context |
-| **Groq** | Free tier, **no card** | https://console.groq.com/keys | Extremely fast; agent loops |
-| **Ollama** | Free, local, **no key** | https://ollama.com | Private, offline, no quotas |
-| **AWS Bedrock** | Pay per token (fractions of a cent) | AWS account | The cloud path: Converse API, SigV4-signed REST, no SDK (Piece 6) |
+Gilia is **local-first** when you have a local model, and **zero-local-setup** when you don't. Provider selection is purely environment configuration (`LLM_PROVIDER` + `LLM_FALLBACKS`).
 
-(Plus a deterministic fake provider used by tests and the offline eval
-harness — an extractive-QA baseline that answers from the sources with
-citations.)
+*(Note: stock `docker-compose.yml` maps `:8000`/`:5432`; with `docker-compose.override.yml` present alongside sibling local apps, Gilia maps to **`http://localhost:8001`** and Postgres to **`:5433`**.)*
 
-## Runs fully local — the 120B is the primary engine
-
-Gilia is local-first. The default primary provider is **Ollama
-running gpt-oss:120b on the host machine**; Gemini and Groq stay in
-the chain as fallbacks and are only called if the local engine is
-unreachable. With Ollama up, the whole system — RAG answers and the
-support-ops agent — runs offline at $0, and no question ever leaves
-the machine. Every answer records which provider produced it and how
-long it took (`latency_ms` in the `/ask` response), so the local
-engine's numbers sit next to the hosted numbers instead of being
-asserted.
-
-One-command demo (Ollama installed and the model pulled):
+### Path 1 — Local-First Lane (Ollama on Host, Zero Data Leaves Machine)
 
 ```bash
-ollama pull gpt-oss:120b   # once
-docker compose up --build  # API on http://localhost:8000, docs at /docs
-```
+ollama pull gpt-oss:120b          # or any local Ollama model via OLLAMA_MODEL
+docker compose up -d --build
 
-Then ask it something:
+curl -s -X POST http://localhost:8001/ingest \
+  -H 'Content-Type: application/json' -d '{"directory": "data/sample_kb"}'
 
-```bash
-curl -s -X POST localhost:8000/ask -H 'Content-Type: application/json' \
+curl -s -X POST http://localhost:8001/ask \
+  -H 'Content-Type: application/json' \
   -d '{"question": "How do I reset my password?"}'
-# -> { "answer": "...", "provider": "ollama", "latency_ms": ..., "citations": [...] }
+# -> {"provider": "ollama", "refused": false, "citations": [{"source": "password-reset.md", ...}]}
 ```
 
-## Benchmark — local 120B vs hosted (measured, not asserted)
+### Path 2 — No Local Model at All (Automatic Free Hosted Fallback)
 
-The 40-question golden dataset, graded on the **real** embedding model
-and the **real** Postgres/pgvector store, once per engine. Faithfulness
-is graded twice: by the homegrown harness (keyword coverage plus an
-LLM judge, always the opposing engine so nothing grades itself) and by
-**DeepEval**'s FaithfulnessMetric on the same answers.
+No GPU or local Ollama install? Leave `LLM_PROVIDER=ollama` with `LLM_FALLBACKS=gemini,groq` (or set `LLM_PROVIDER=gemini`) and paste a free key from [Google AI Studio](https://aistudio.google.com/apikey) or [Groq Console](https://console.groq.com/keys) (both `$0`, no credit card):
 
-<!-- BENCHMARK:START -->
+```bash
+cp .env.example .env              # set GEMINI_API_KEY=... (and GEMINI_MODEL=gemini-3.1-flash-lite)
+OLLAMA_HOST=http://127.0.0.1:9 docker compose up -d --build
 
-| Metric | ollama (local) | gemini |
+curl -s -X POST http://localhost:8001/ask \
+  -H 'Content-Type: application/json' \
+  -d '{"question": "How many days do I have to request a monthly refund?"}'
+# -> {"provider": "gemini", "refused": false, "citations": [{"source": "refunds.md", ...}]}
+```
+
+Inspecting `GET /traces/{X-Trace-Id}` on that call shows `provider.ollama` failing cleanly and `provider.gemini` answering within milliseconds — without changing a line of code. Full operational commands: [docs/runbook.md](docs/runbook.md).
+
+*(Claude (`app/providers/anthropic.py`) has no free live API tier, so per project rules it is implemented against the real Messages REST contract and verified offline against mocked HTTP in `tests/test_anthropic.py`.)*
+
+---
+
+## Python SDK Quick Example
+
+```python
+from gilia_sdk import GiliaClient
+
+with GiliaClient("http://localhost:8001", actor="ops-cli") as gilia:
+    ans = gilia.ask("What is my Regulation E debit dispute liability?", pack="banking")
+    print(ans.answer, [c.source for c in ans.citations], ans.trace_id)
+
+    ticket = gilia.submit_ticket(
+        "Unauthorized $420 debit charge",
+        "Card still in possession, noticed on statement today.",
+        pack="banking",
+        approve=False,  # stages cited draft; never executes mutating tool without True
+    )
+    assert ticket.status == "awaiting_approval"
+    assert gilia.verify_audit()["valid"] is True
+```
+
+---
+
+## API Surface
+
+| Endpoint | Method | Purpose |
 |---|---|---|
-| Store / embedder | PostgresStore / SentenceTransformerEmbedder | PostgresStore / SentenceTransformerEmbedder |
-| recall@5 | 1.000 | 1.000 |
-| MRR | 0.988 | 0.988 |
-| Faithfulness (keywords) | 0.437 | 0.000 |
-| Faithfulness (LLM judge, opposing engine) | - | - |
-| Avg answer latency | 5644 ms | None ms |
-| Cost per query | $0 | $0 (free tier) |
+| `/health` | `GET` | Liveness, chunk count, active provider, cache & tracing state |
+| `/usage` / `/routing` | `GET` | Per-provider token counts, router chain, circuit-breaker cooldowns, token cap |
+| `/traces` / `/traces/{id}` | `GET` | Recent end-to-end span traces and full nested span waterfall |
+| `/audit` / `/audit/verify` | `GET` | Durable governance ledger entries and SHA-256 hash-chain verification |
+| `/tools` | `GET` | Registered platform tools (`mutating` flags) and active per-agent allowlists |
+| `/packs` | `GET` | Domain packs (`support`, `hospital`, `banking`, `music`, `media`) & tool scopes |
+| `/ingest` | `POST` | Ingest a directory or inline documents (invalidates caches automatically) |
+| `/search` | `GET` | Hybrid pgvector + BM25 search with RRF and `X-Cache` headers |
+| `/ask` | `POST` | Citation-first RAG answer or evidence-threshold refusal |
+| `/summarize` | `POST` | Single-pass or map-reduce summarization of text, ticket threads, or KB sources |
+| `/agent/classify` | `POST` | Rules baseline or schema-validated structured LLM ticket classification |
+| `/agent/tickets` | `POST` | Support-ops agent (`loop` or `graph`); mutating tools gated by `approve=true` |
+| `/agent/research` | `POST` | Multi-subquestion read-only decomposition, synthesis, and explicit gap list |
+| `/agent/multi` | `POST` | 4-specialist separation-of-duties workflow with independent compliance veto |
+| `/packs/{pack}/ask` | `POST` | Domain-isolated RAG over `hospital`, `banking`, `music`, `media`, or `support` |
+| `/packs/{pack}/tickets` | `POST` | Domain-isolated governed ticket workflow with cross-pack tool scoping |
+| `/voice/ask` | `POST` | Whisper/offline WAV STT -> governed RAG -> spoken citations + 16 kHz WAV TTS |
+| `/adapters/zendesk/webhook` | `POST` | Zendesk v2 webhook intake (HMAC check, private internal notes by default) |
+| `/evals` / `/evals/dashboard` | `GET` | Stored evaluation runs (JSON) and HTML review + failure dashboard |
 
-### Failure gallery — ollama (local)
-No failures recorded in this run.
+---
 
-### Failure gallery — gemini
-- **How do I reset my password if I forgot it?** — the assistant refused to answer; provider error: No LLM provider is available. Tried: gemini: Gemini request failed: Server error '503 Service Unavailable' for url 'https://generativelanguage.googleapis.com/v1
-- **My password reset link expired, how long are reset links valid?** — the assistant refused to answer; provider error: No LLM provider is available. Tried: gemini: Gemini request failed: The read operation timed out. Set GEMINI_API_KEY or GROQ_API_KEY (both free, no credit card)
-- **My account is locked after too many failed sign in attempts, what do I do?** — the assistant refused to answer; provider error: No LLM provider is available. Tried: gemini: Gemini request failed: Server error '503 Service Unavailable' for url 'https://generativelanguage.googleapis.com/v1
-- **Where can I download my invoices and receipts?** — the assistant refused to answer; provider error: No LLM provider is available. Tried: gemini: Gemini request failed: The read operation timed out. Set GEMINI_API_KEY or GROQ_API_KEY (both free, no credit card)
-- **My payment failed, how long is the grace period before my account is downgraded?** — the assistant refused to answer; provider error: No LLM provider is available. Tried: gemini: Gemini request failed: The read operation timed out. Set GEMINI_API_KEY or GROQ_API_KEY (both free, no credit card)
-- **How do I update the credit card on my account?** — the assistant refused to answer; provider error: No LLM provider is available. Tried: gemini: Gemini request failed: Server error '503 Service Unavailable' for url 'https://generativelanguage.googleapis.com/v1
-- **Can I get a refund on my monthly plan and within how many days?** — the assistant refused to answer; provider error: No LLM provider is available. Tried: gemini: Gemini request failed: Server error '503 Service Unavailable' for url 'https://generativelanguage.googleapis.com/v1
-- **How long do refunds take to appear on my statement?** — the assistant refused to answer; provider error: No LLM provider is available. Tried: gemini: Gemini request failed: The read operation timed out. Set GEMINI_API_KEY or GROQ_API_KEY (both free, no credit card)
-DeepEval faithfulness: local (ollama) = None over 0 answers; hosted (gemini) = None over 0 answers.
+## Published Evaluation Summary
 
-<!-- BENCHMARK:END -->
+Full methodology, model/settings table, and unfiltered failure analysis: [docs/eval-report.md](docs/eval-report.md).
 
-Reproduce it:
+| Run | Store & Embedder | Answer Engine | `recall@5` | `MRR` | Keyword Faithfulness | Avg Latency | Gate (`>=0.90` / `>=0.70`) |
+|---|---|---|---:|---:|---:|---:|---|
+| Local 120B (`evals/results-local.json`) | `PostgresStore` + `all-MiniLM-L6-v2` (384d) | `ollama` (`gpt-oss:120b`) | **1.000** | **0.988** | 0.437* | 5,644 ms | **PASS** |
+| Hosted Burst (`evals/results-hosted.json`) | `PostgresStore` + `all-MiniLM-L6-v2` (384d) | `gemini` (`gemini-3.8-flash`, no fallback) | **1.000** | **0.988** | 0.000† | — | **PASS** *(retrieval)* |
+| Offline CI (`python -m evals.run`) | `InMemoryStore` + `FakeEmbedder` (1024d) | `fake` (extractive MMR) | **1.000** | **0.988** | 0.568 | < 1 ms | **PASS** |
 
-```bash
-python -m evals.run --real --provider ollama --judge --out evals/results-local.json
-python -m evals.run --real --provider gemini --judge --out evals/results-hosted.json
-python -m evals.table evals/results-local.json evals/results-hosted.json
-python -m evals.deepeval_run --real --provider ollama   # separate .venv-deepeval
-```
+*\* `gpt-oss:120b` formatted durations with Unicode narrow no-break spaces (`60\u202fminutes`, `14\u202fdays`), missing exact ASCII substring checks while stating accurate cited numbers — documented in [docs/eval-report.md](docs/eval-report.md).*  
+*† Unthrottled 40-call burst against `gemini-3.8-flash` hit preview `503`/`429` errors, which directly drove the circuit-breaking multi-provider router in `app/routing.py`.*
 
-## Web front end (`frontend/`)
+---
 
-A small **TypeScript + React** console (Vite) over the same API — the
-demand signal from postings that pair the AI work with a web UI:
-
-- **Ask panel** — chat with the knowledge base; every answer shows its
-  citations, the engine that answered, and its latency.
-- **Ticket panel** — run the support-ops agent from the browser; the
-  approval gate is a checkbox, and the run trace (classify, retrieve,
-  draft, gate, act) renders under the result.
+## Tests & Additional Documentation
 
 ```bash
-cd frontend && npm install
-npm run dev        # http://localhost:5173 — dev server proxies the API
-npm run build      # production build; set VITE_API_BASE to the API origin
+# Offline suite (no API keys, no model downloads, no database required)
+./.venv/bin/python -m pytest -q    # 164 passed, 5 skipped
+
+# Full suite including live Postgres + pgvector integration tests
+GILIA_TEST_DATABASE_URL="postgresql+psycopg://gilia:gilia@localhost:5433/gilia" \
+  ./.venv/bin/python -m pytest -q  # 169 passed
 ```
 
-The API allows the local front-end origins via CORS middleware
-(`app/main.py`); in dev the Vite proxy makes even that unnecessary.
+- [docs/capabilities.md](docs/capabilities.md) — Plain-words guide to every capability and its boundaries
+- [docs/architecture.md](docs/architecture.md) — System & sequence Mermaid diagrams + module map
+- [docs/eval-report.md](docs/eval-report.md) — 40-question dataset, recorded metrics, and failure breakdown
+- [docs/runbook.md](docs/runbook.md) — Operations, both provider lanes, SDK/CLI recipes, and troubleshooting
+- [docs/deploy-aws.md](docs/deploy-aws.md) — Free-tier EC2 + IAM-role AWS Bedrock deployment & teardown
+- `frontend/` — TypeScript + React console (`cd frontend && npm install && npm run dev`)
+- `k8s/` — Namespaced Kubernetes manifests (`kubectl apply -k k8s`)
 
-## Cloud & Kubernetes (Piece 6)
+---
 
-- **AWS Bedrock provider** (`app/providers/bedrock.py`): the Converse
-  API behind the same provider interface, requests signed with a
-  hand-rolled, stdlib-only SigV4 signer — unit-tested against a
-  known-answer signature cross-verified with AWS's own botocore.
-  Select it with `LLM_PROVIDER=bedrock`.
-- **AWS deployment runbook** (`docs/deploy-aws.md`): one real
-  deployment on a free-tier EC2 instance whose IAM role lends it
-  Bedrock credentials — no keys stored on the box — with teardown.
-- **Kubernetes manifests** (`k8s/`): the same app + pgvector database
-  as namespaced Deployments/Services with probes and a PVC, applied
-  with `kubectl apply -k k8s` and proven on a local kind cluster.
+## Honest Limitations
 
-## Quickstart
-
-### On a Mac (one command)
-
-```bash
-bash scripts/setup_mac.sh   # checks Python/Docker, builds .venv, installs
-                            # deps, starts the DB, runs the tests, and
-                            # prints where to paste your free keys
-```
-
-### Docker (everything)
-
-```bash
-cp .env.example .env        # paste free GEMINI_API_KEY / GROQ_API_KEY
-docker compose up --build   # API on :8000, Postgres+pgvector on :5432
-```
-
-### Local Python
-
-```bash
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload
-```
-
-Then load the sample knowledge base and ask it something:
-
-```bash
-curl -X POST localhost:8000/ingest -H 'Content-Type: application/json' \
-     -d '{"directory": "data/sample_kb"}'
-curl -X POST localhost:8000/ask -H 'Content-Type: application/json' \
-     -d '{"question": "How long do refunds take to appear on my statement?"}'
-```
-
-Interactive API docs: http://localhost:8000/docs
-
-No database handy? Set `GILIA_STORE=memory` and the app runs on the
-in-memory store. No keys handy? Set `LLM_PROVIDER=fake` for the offline
-extractive answerer.
-
-## API summary
-
-| Endpoint | Auth | What it does |
-|---|---|---|
-| `GET /health` | open | Status, chunk count, active provider |
-| `POST /ingest` | key* | Ingest a server directory or inline documents |
-| `GET /search?q=&top_k=` | key* | Hybrid search over the knowledge base |
-| `POST /ask` | key* | Citation-first RAG answer (or a refusal) |
-| `POST /agent/tickets` | key* | Classify + retrieve + draft a ticket reply; acts only with `"approve": true` |
-
-\* Auth = `X-API-Key` header, enforced when `GILIA_API_KEY` is set
-(unset = dev mode). A simple in-memory rate limiter
-(`RATE_LIMIT_PER_MIN`) protects everything except `/health`.
-
-## MCP server
-
-```bash
-python -m mcp_server.server   # stdio; point any MCP client at this
-```
-
-Tools: `search_kb(query, top_k)` and `get_ticket_draft(title, body)`
-(read-only — drafting never files anything; acting stays behind the
-agent's approval gate).
-
-## Evals
-
-```bash
-python -m evals.run           # offline: retrieval metrics + keyword faithfulness
-python -m evals.run --judge   # + LLM-as-judge faithfulness (needs a key/Ollama)
-```
-
-## Tests
-
-```bash
-pytest tests/ -q   # 53 tests, fully offline: no keys, no downloads, no DB
-```
-
-Covered: chunking (sizes, overlap, hard splits), hybrid ranking on the
-real sample KB, /ask citations + refusal + provider-missing error,
-provider selection/fallback, the agent approval gate (no approval → zero
-recorded actions), GitHub dry-run stickiness, API auth, ingest/search,
-and the M5 layer: answer/response caching (exact + semantic hits, TTL
-expiry, ingest invalidation, provider namespacing, `X-Cache` headers,
-`CACHE_ENABLED=false` bypass) and Langfuse tracing (no-op without keys,
-enabled path against a mocked Langfuse client — no real network).
-
-## Configuration
-
-Everything is environment variables — see `.env.example` for the full
-list with comments (database URL, provider keys/models, chunking,
-reranking, evidence threshold, API key, rate limit, GitHub agent
-settings).
-
-## Honest limitations of this v1
-
-- Retrieval ranking runs in Python over the store's chunks. That's the
-  right call at KB scale; the pgvector schema (with an HNSW index note in
-  `db/init.sql`) is where the vector leg moves when the corpus grows.
-- The rate limiter and API-key auth are single-instance grade; a real
-  multi-instance deployment would move both to shared infrastructure.
-- The classifier is rules-based by design — it's the graded baseline,
-  not the final word (the spec's stretch goal is a small fine-tune
-  compared against it in the harness).
+- Hybrid ranking fuses vector + BM25 over chunks loaded from the store in Python, which is fast and exact at knowledge-base scale (tens to low thousands of chunks); `db/init.sql` documents moving the cosine leg to a `pgvector` HNSW index for large corpora.
+- Rate limiting, response caching, usage counters, router cooldowns, and the built-in trace ring buffer are per-process in-memory structures; horizontally scaled deployments move those to Redis and external Langfuse while anchoring the JSONL audit chain head in write-once storage.
+- Domain pack policies (`hospital`, `banking`, `music`, `media`) are realistic reference SOPs for demonstrating governed retrieval and scoped tool execution, not legal, clinical, or financial compliance advice.
