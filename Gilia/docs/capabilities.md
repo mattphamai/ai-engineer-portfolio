@@ -61,3 +61,13 @@ Every capability in Gilia exists to solve a concrete problem in governed AI oper
 **Why it is there:** Single-shot RAG embeds a three-part question into one blended query vector, where one long document can crowd out the second topic and missing evidence on the third topic gets glossed over. Research mode retrieves per sub-question so every covered topic gets its own citation and every uncovered topic is called out transparently instead of guessed.
 
 **Honest scope:** Research mode searches only the approved knowledge base loaded into Gilia — it never browses the open web, by design, so every citation stays traceable to a vetted internal document.
+
+---
+
+## Multi-Agent Mode (`app/agent/multi.py`, `POST /agent/multi`)
+
+**What it does:** Coordinates four single-purpose specialists, each bound to its own least-privilege `ScopedToolRunner`: (1) `triage_specialist` (`kb.search` only) classifies intent and urgency; (2) `evidence_researcher` (`kb.search` only) decomposes the request and gathers cited evidence across documents; (3) `compliance_reviewer` (`kb.search` only) verifies that `[n]` citations exist, stay within retrieved source bounds, satisfy optional completeness rules (`strict_complete`), and contain no prohibited policy promises (such as waiving wire callback checks or prescribing medication); and (4) `action_executor` (scoped solely to the target domain's action tool) executes only when **both** `compliance_reviewer` passes **and** `approve=true`. Every handoff and veto is captured in `/traces` and `/audit`.
+
+**Why it is there:** Letting one agent retrieve, draft, grade itself, and fire external tools concentrates every failure mode in one step. Separating read-only research and deterministic compliance verification from the write-capable executor means an uncited or out-of-policy draft is vetoed (`blocked_by_compliance`) even if someone clicks approve.
+
+**Honest scope:** Specialists run sequentially in-process for deterministic governance and `$0` token overhead rather than spawning asynchronous peer chat loops that multiply latency and cost without adding safety.

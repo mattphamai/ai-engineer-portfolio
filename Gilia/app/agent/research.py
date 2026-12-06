@@ -44,7 +44,7 @@ _RESEARCH_SYSTEM = (
 )
 
 _SPLIT_CONJUNCTIONS = re.compile(
-    r"(?:\?\s+|\s*;\s*|\s+\band\s+(?=(?:what|how|when|where|who|can|do|does|is|are|will)\b))",
+    r"(?:\?[.\s]*\s+|\s*;\s*|\s+\band\s+(?=(?:what|how|when|where|who|can|do|does|is|are|will)\b))",
     re.IGNORECASE,
 )
 
@@ -78,6 +78,7 @@ class ResearchResult:
     subquestions: list[SubQuestionFinding]
     gaps: list[str]
     citations: list[Citation]
+    evidence_count: int = 0
     provider: str | None = None
     latency_ms: int | None = None
 
@@ -295,6 +296,7 @@ class ResearchAgent:
                 subquestions=findings,
                 gaps=gaps,
                 citations=citations,
+                evidence_count=len(evidence_pool),
                 provider=provider,
                 latency_ms=latency_ms,
             )

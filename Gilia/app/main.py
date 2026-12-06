@@ -24,6 +24,7 @@ from app import rag, summarize
 from app.agent.agent import SupportAgent
 from app.agent.classify import classify_ticket
 from app.agent.classify_llm import classify_ticket_llm
+from app.agent.multi import MultiAgentCoordinator
 from app.agent.research import ResearchAgent
 from app.audit import AuditLog
 from app.cache import AnswerCache, ResponseCache
@@ -92,6 +93,24 @@ class TicketRequest(BaseModel):
     )
 
 
+class MultiAgentRequest(BaseModel):
+    title: str = Field(min_length=1)
+    body: str = ""
+    pack: str | None = Field(
+        default=None,
+        description="Optional domain pack (hospital, banking, music); omit for default KB.",
+    )
+    approve: bool = Field(
+        default=False,
+        description="Human approval: action_executor runs only when compliance passes AND approve=true.",
+    )
+    strict_complete: bool = Field(
+        default=False,
+        description="When true, compliance vetoes partial-coverage answers that left sub-question gaps.",
+    )
+    actor: str = Field(default="")
+
+
 class ResearchRequest(BaseModel):
     question: str = Field(min_length=1)
     pack: str | None = Field(
@@ -156,6 +175,9 @@ def create_app(settings: Settings | None = None,
     research_agent = ResearchAgent(
         searcher=searcher, settings=settings, audit_log=audit_log,
     )
+    multi_coordinator = MultiAgentCoordinator(
+        searcher=searcher, settings=settings, audit_log=audit_log,
+    )
     if settings.agent_engine == "graph":
         from app.agent.graph_agent import LangGraphAgent
         agent = LangGraphAgent(
@@ -200,6 +222,7 @@ def create_app(settings: Settings | None = None,
     app.state.searcher = searcher
     app.state.agent = agent
     app.state.research_agent = research_agent
+    app.state.multi_coordinator = multi_coordinator
     app.state.audit_log = audit_log
     app.state.pack_manager = pack_manager
     app.state.answer_cache = answer_cache
@@ -621,6 +644,57 @@ def create_app(settings: Settings | None = None,
             "priority": priority,
             "classifier": "rules",
             "rationale": "",
+        }
+
+    # ------------------------------------------------------------------
+    @app.post("/agent/multi", dependencies=[Depends(require_key)])
+    def run_multi_agent(
+        payload: MultiAgentRequest,
+        x_actor: str | None = Header(default=None),
+    ) -> dict:
+        """Run the governed four-specialist multi-agent workflow:
+        triage -> research -> compliance review -> approval gate -> action."""
+        actor_id = (payload.actor or x_actor or "api").strip() or "api"
+        coordinator = multi_coordinator
+        if payload.pack:
+            try:
+                pack_rt = pack_manager.get(payload.pack)
+            except KeyError as exc:
+                raise HTTPException(status_code=404, detail=str(exc)) from exc
+            coordinator = MultiAgentCoordinator(
+                searcher=pack_rt.searcher,
+                settings=settings,
+                audit_log=audit_log,
+                tool_registry=pack_rt.tools.registry,
+                classify_fn=pack_rt.spec.classify_fn,
+                action_tool_name=pack_rt.spec.action_tool_name,
+                min_cosine=pack_rt.spec.min_cosine,
+                coordinator_name=f"multi_agent:{pack_rt.spec.name}",
+            )
+        try:
+            result = coordinator.run(
+                title=payload.title,
+                body=payload.body,
+                approve=payload.approve,
+                strict_complete=payload.strict_complete,
+                actor=actor_id,
+            )
+        except ToolPermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except ProviderError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        return {
+            "pack": payload.pack,
+            "ticket": {"title": payload.title, "body": payload.body},
+            "category": result.category,
+            "priority": result.priority,
+            "status": result.status,
+            "draft": result.draft,
+            "sources": result.sources,
+            "gaps": result.gaps,
+            "compliance": result.compliance.to_dict(),
+            "handoffs": [h.to_dict() for h in result.handoffs],
+            "action": result.action,
         }
 
     # ------------------------------------------------------------------
