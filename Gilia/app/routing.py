@@ -28,6 +28,7 @@ from app.config import Settings
 from app.logging_config import get_logger
 from app.providers.base import ProviderError, ProviderNotConfigured
 from app.providers.factory import provider_chain
+from app.tracing import start_span
 from app.usage import tracker as usage_tracker
 
 log = get_logger(__name__)
@@ -134,45 +135,64 @@ class Router:
 
     def generate(self, prompt: str,
                  system: str | None = None) -> tuple[str, str, int]:
-        self._check_budget()
-        errors: list[str] = []
-        for provider in provider_chain(self.settings):
-            if not provider.is_configured():
-                msg = f"{provider.name}: not configured (missing key/config)"
-                log.warning("provider skipped: %s", msg)
-                errors.append(msg)
-                continue
-            remaining = health_registry.cooldown_remaining(provider.name)
-            if remaining > 0:
-                msg = f"{provider.name}: in cooldown ({remaining:.0f}s left)"
-                log.warning("provider skipped: %s", msg)
-                errors.append(msg)
-                continue
-            try:
-                started = time.perf_counter()
-                text = provider.generate(prompt, system=system)
-                latency_ms = round((time.perf_counter() - started) * 1000)
-            except ProviderError as exc:
-                self._failed(provider.name, exc)
-                errors.append(f"{provider.name}: {exc}")
-                continue
-            except Exception as exc:  # a provider bug must degrade
-                self._failed(provider.name, exc)
-                errors.append(f"{provider.name}: unexpected error: {exc}")
-                continue
-            health_registry.record_success(provider.name)
-            log.info("provider %s answered in %d ms",
-                     provider.name, latency_ms)
-            usage_tracker.record(provider.name,
-                                 getattr(provider, "model", ""),
-                                 provider.last_usage)
-            return text, provider.name, latency_ms
-        raise ProviderNotConfigured(
-            "No LLM provider is available. Tried: " + "; ".join(errors) +
-            ". Set GEMINI_API_KEY or GROQ_API_KEY (both free, no credit "
-            "card), ANTHROPIC_API_KEY for Claude, or run Ollama locally "
-            "— see .env.example."
-        )
+        chain = provider_chain(self.settings)
+        with start_span("router.generate", {
+            "chain": [p.name for p in chain],
+            "prompt_chars": len(prompt),
+        }, settings=self.settings) as rspan:
+            self._check_budget()
+            errors: list[str] = []
+            for provider in chain:
+                if not provider.is_configured():
+                    msg = f"{provider.name}: not configured (missing key/config)"
+                    log.warning("provider skipped: %s", msg)
+                    errors.append(msg)
+                    continue
+                remaining = health_registry.cooldown_remaining(provider.name)
+                if remaining > 0:
+                    msg = f"{provider.name}: in cooldown ({remaining:.0f}s left)"
+                    log.warning("provider skipped: %s", msg)
+                    errors.append(msg)
+                    continue
+                model_name = getattr(provider, "model", "")
+                try:
+                    with start_span(f"provider.{provider.name}",
+                                    {"model": model_name},
+                                    settings=self.settings) as pspan:
+                        started = time.perf_counter()
+                        text = provider.generate(prompt, system=system)
+                        latency_ms = round((time.perf_counter() - started) * 1000)
+                        pspan.set_output(
+                            latency_ms=latency_ms,
+                            usage=provider.last_usage,
+                            response_chars=len(text),
+                        )
+                except ProviderError as exc:
+                    self._failed(provider.name, exc)
+                    errors.append(f"{provider.name}: {exc}")
+                    continue
+                except Exception as exc:  # a provider bug must degrade
+                    self._failed(provider.name, exc)
+                    errors.append(f"{provider.name}: unexpected error: {exc}")
+                    continue
+                health_registry.record_success(provider.name)
+                log.info("provider %s answered in %d ms",
+                         provider.name, latency_ms)
+                usage_tracker.record(provider.name, model_name,
+                                     provider.last_usage)
+                rspan.set_output(
+                    provider=provider.name,
+                    latency_ms=latency_ms,
+                    skipped_or_failed=errors,
+                )
+                return text, provider.name, latency_ms
+            rspan.set_output(skipped_or_failed=errors)
+            raise ProviderNotConfigured(
+                "No LLM provider is available. Tried: " + "; ".join(errors) +
+                ". Set GEMINI_API_KEY or GROQ_API_KEY (both free, no credit "
+                "card), ANTHROPIC_API_KEY for Claude, or run Ollama locally "
+                "— see .env.example."
+            )
 
     def _failed(self, name: str, exc: BaseException) -> None:
         rate_limited = _is_rate_limited(exc)

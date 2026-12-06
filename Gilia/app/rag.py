@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from app.config import Settings
 from app.providers.factory import generate_with_fallback
 from app.retrieval.search import HybridSearcher, SearchResult
+from app.tracing import start_span
 
 REFUSAL_MESSAGE = (
     "I don't have enough information in the knowledge base to answer that "
@@ -83,25 +84,38 @@ def extract_citations(answer: str, results: list[SearchResult]) -> list[Citation
 
 def ask(question: str, searcher: HybridSearcher, settings: Settings,
         top_k: int = 5) -> AskResponse:
-    results = searcher.search(question, top_k=top_k)
-    best_cosine = max((r.cosine for r in results), default=0.0)
-    if not results or best_cosine < settings.ask_min_cosine:
+    with start_span("rag.ask",
+                    {"question": question[:200], "top_k": top_k},
+                    settings=settings) as span:
+        results = searcher.search(question, top_k=top_k)
+        best_cosine = max((r.cosine for r in results), default=0.0)
+        if not results or best_cosine < settings.ask_min_cosine:
+            span.set_output(refused=True, best_cosine=round(best_cosine, 4),
+                            threshold=settings.ask_min_cosine)
+            return AskResponse(
+                question=question,
+                answer=REFUSAL_MESSAGE,
+                refused=True,
+                citations=[],
+                provider=None,
+            )
+        prompt = build_prompt(question, results)
+        answer_text, provider_name, latency_ms = generate_with_fallback(
+            settings, prompt, system=_SYSTEM
+        )
+        citations = extract_citations(answer_text, results)
+        span.set_output(
+            refused=False,
+            provider=provider_name,
+            latency_ms=latency_ms,
+            best_cosine=round(best_cosine, 4),
+            citations=len(citations),
+        )
         return AskResponse(
             question=question,
-            answer=REFUSAL_MESSAGE,
-            refused=True,
-            citations=[],
-            provider=None,
+            answer=answer_text,
+            refused=False,
+            citations=citations,
+            provider=provider_name,
+            latency_ms=latency_ms,
         )
-    prompt = build_prompt(question, results)
-    answer_text, provider_name, latency_ms = generate_with_fallback(
-        settings, prompt, system=_SYSTEM
-    )
-    return AskResponse(
-        question=question,
-        answer=answer_text,
-        refused=False,
-        citations=extract_citations(answer_text, results),
-        provider=provider_name,
-        latency_ms=latency_ms,
-    )

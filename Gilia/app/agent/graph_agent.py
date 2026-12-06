@@ -1,4 +1,4 @@
-"""The support-ops agent loop, rebuilt as a LangGraph state graph.
+r"""The support-ops agent loop, rebuilt as a LangGraph state graph.
 
     classify -> retrieve -> draft -> gate --(approved + evidence)--> act
                                        \--(anything else)---------> END
@@ -27,6 +27,7 @@ from app.agent.agent import AgentResult, SupportAgent
 from app.agent.github_client import GitHubIssuesClient
 from app.config import Settings
 from app.retrieval.search import HybridSearcher
+from app.tracing import start_span
 
 
 class TicketState(TypedDict, total=False):
@@ -76,22 +77,19 @@ class LangGraphAgent:
         return {"draft": draft, "steps": steps}
 
     def _gate_node(self, state: TicketState) -> dict:
-        if not state["results"]:
-            return {"status": "no_evidence", "action": None}
-        if not state["approve"]:
-            return {"status": "awaiting_approval", "action": None,
-                    "steps": ["approval gate: NOT approved — no action taken"]}
-        return {"status": "approved",
-                "steps": ["approval gate: approved by human — acting"]}
+        steps: list[str] = []
+        decision = self._impl._gate(state["results"], state["approve"], steps)
+        if decision != "approved":
+            return {"status": decision, "action": None, "steps": steps}
+        return {"status": "approved", "steps": steps}
 
     def _act_node(self, state: TicketState) -> dict:
-        issue_title = f"[{state['category']}/{state['priority']}] {state['title']}"
-        action = self._impl.github.create_issue(
-            title=issue_title, body=state["draft"],
-            labels=[state["category"], f"priority:{state['priority']}"],
+        steps: list[str] = []
+        action = self._impl._act(
+            state["category"], state["priority"], state["title"],
+            state["draft"], steps,
         )
-        return {"status": "acted", "action": action,
-                "steps": [f"act: create_issue (dry_run={action.get('dry_run')})"]}
+        return {"status": "acted", "action": action, "steps": steps}
 
     # -- routing ------------------------------------------------------------
     @staticmethod
@@ -117,15 +115,25 @@ class LangGraphAgent:
     # -- public API (identical shape to SupportAgent.process_ticket) -------
     def process_ticket(self, title: str, body: str = "",
                        approve: bool = False) -> AgentResult:
-        final = self.graph.invoke({
-            "title": title, "body": body, "approve": approve, "steps": [],
-        })
-        return AgentResult(
-            category=final["category"],
-            priority=final["priority"],
-            draft=final["draft"],
-            sources=final.get("sources", []),
-            status=final["status"],
-            action=final.get("action"),
-            steps=final.get("steps", []),
-        )
+        with start_span("agent.ticket", {
+            "title": title[:200],
+            "approve": approve,
+            "engine": "graph",
+        }, settings=self.settings) as span:
+            final = self.graph.invoke({
+                "title": title, "body": body, "approve": approve, "steps": [],
+            })
+            sources = final.get("sources", [])
+            span.set_output(category=final["category"],
+                            priority=final["priority"],
+                            status=final["status"],
+                            sources=sources)
+            return AgentResult(
+                category=final["category"],
+                priority=final["priority"],
+                draft=final["draft"],
+                sources=sources,
+                status=final["status"],
+                action=final.get("action"),
+                steps=final.get("steps", []),
+            )

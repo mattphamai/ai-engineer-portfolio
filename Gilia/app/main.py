@@ -15,7 +15,7 @@ from __future__ import annotations
 import os
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Response
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
@@ -26,7 +26,7 @@ from app.agent.classify import classify_ticket
 from app.agent.classify_llm import classify_ticket_llm
 from app.cache import AnswerCache, ResponseCache
 from app.config import Settings
-from app.tracing import trace_span
+from app.tracing import start_span, start_trace, trace_store, tracing_enabled
 from app.ingestion.pipeline import ingest_directory, ingest_texts
 from app.logging_config import get_logger, setup_logging
 from app.providers.base import ProviderError
@@ -153,6 +153,43 @@ def create_app(settings: Settings | None = None,
     app.state.agent = agent
     app.state.answer_cache = answer_cache
     app.state.search_cache = search_cache
+    trace_store.configure(
+        enabled=settings.trace_enabled,
+        max_entries=settings.trace_max_entries,
+    )
+    app.state.trace_store = trace_store
+
+    _UNTRACED_PATHS = {
+        "/health", "/usage", "/routing", "/traces", "/evals",
+        "/docs", "/openapi.json", "/redoc",
+    }
+
+    @app.middleware("http")
+    async def trace_requests(request: Request, call_next):
+        path = request.url.path
+        if (path in _UNTRACED_PATHS
+                or path.startswith("/traces/")
+                or path.startswith("/evals/")):
+            return await call_next(request)
+        op_name = path.strip("/").replace("/", ".") or "root"
+        incoming_id = request.headers.get("X-Trace-Id")
+        with start_trace(
+            op_name,
+            trace_id=incoming_id,
+            metadata={"method": request.method, "path": path},
+            settings=settings,
+        ) as root:
+            response = await call_next(request)
+            cache_hdr = response.headers.get("X-Cache")
+            root.set_metadata(
+                status_code=response.status_code,
+                **({"cache": cache_hdr} if cache_hdr else {}),
+            )
+            if response.status_code >= 400 and root.trace is not None:
+                root.trace.status = "error"
+            if root.trace_id:
+                response.headers["X-Trace-Id"] = root.trace_id
+            return response
 
     # ------------------------------------------------------------------
     @app.get("/health")
@@ -167,6 +204,11 @@ def create_app(settings: Settings | None = None,
             "search_cache": (search_cache.stats()
                              if search_cache is not None
                              else {"entries": 0, "disabled": True}),
+            "tracing": {
+                "enabled": settings.trace_enabled,
+                "stored": trace_store.count(),
+                "langfuse": tracing_enabled(settings),
+            },
         }
 
     @app.get("/usage")
@@ -192,6 +234,28 @@ def create_app(settings: Settings | None = None,
             "tokens_used": used,
             "cooldown_seconds": settings.router_cooldown_seconds,
         }
+
+    @app.get("/traces", dependencies=[Depends(require_key)])
+    def list_traces(
+        limit: int = Query(50, ge=1, le=200),
+        name: str | None = Query(default=None),
+        status: str | None = Query(default=None),
+    ) -> dict:
+        """Recent end-to-end traces (newest first), filterable by operation
+        name (e.g. `ask`, `agent.tickets`) or status (`ok`, `error`)."""
+        return {
+            "traces": trace_store.list(limit=limit, name=name, status=status),
+            "total": trace_store.count(),
+        }
+
+    @app.get("/traces/{trace_id}", dependencies=[Depends(require_key)])
+    def get_trace(trace_id: str) -> dict:
+        """One end-to-end trace in full: flat span waterfall + nested tree."""
+        found = trace_store.get(trace_id)
+        if found is None:
+            raise HTTPException(status_code=404,
+                                detail=f"No trace found with id '{trace_id}'.")
+        return found
 
     @app.get("/evals")
     def eval_runs() -> dict:
@@ -224,24 +288,30 @@ def create_app(settings: Settings | None = None,
     # ------------------------------------------------------------------
     @app.post("/ingest", dependencies=[Depends(require_key)])
     def ingest(payload: IngestRequest) -> dict:
-        if payload.directory:
-            try:
-                result = ingest_directory(
-                    payload.directory, store, embedder,
+        with start_span("ingest", {
+            "directory": payload.directory,
+            "inline_docs": (len(payload.documents)
+                            if payload.documents is not None else 0),
+        }, settings=settings) as span:
+            if payload.directory:
+                try:
+                    result = ingest_directory(
+                        payload.directory, store, embedder,
+                        settings.chunk_size, settings.chunk_overlap,
+                    )
+                except FileNotFoundError as exc:
+                    raise HTTPException(status_code=404, detail=str(exc)) from exc
+            elif payload.documents:
+                result = ingest_texts(
+                    payload.documents, store, embedder,
                     settings.chunk_size, settings.chunk_overlap,
                 )
-            except FileNotFoundError as exc:
-                raise HTTPException(status_code=404, detail=str(exc)) from exc
-        elif payload.documents:
-            result = ingest_texts(
-                payload.documents, store, embedder,
-                settings.chunk_size, settings.chunk_overlap,
-            )
-        else:
-            raise HTTPException(
-                status_code=422,
-                detail="Provide either 'directory' or 'documents'.",
-            )
+            else:
+                raise HTTPException(
+                    status_code=422,
+                    detail="Provide either 'directory' or 'documents'.",
+                )
+            span.set_output(**result, total_chunks=store.count())
         log.info("ingested: %s (total chunks now %d)", result, store.count())
         if answer_cache is not None:
             answer_cache.clear()  # cached answers must not outlive the corpus
@@ -264,6 +334,9 @@ def create_app(settings: Settings | None = None,
             )
             cached = search_cache.get(cache_key)
             if cached is not None:
+                with start_span("cache.hit", {"kind": "search", "top_k": top_k},
+                                settings=settings) as cspan:
+                    cspan.set_output(hit=True)
                 if response is not None:
                     response.headers["X-Cache"] = "HIT"
                 return cached
@@ -300,31 +373,32 @@ def create_app(settings: Settings | None = None,
                 namespace=settings.llm_provider,
             )
             if cached is not None:
+                with start_span("cache.hit", {
+                    "kind": "ask",
+                    "top_k": payload.top_k,
+                    "namespace": settings.llm_provider,
+                }, settings=settings) as cspan:
+                    cspan.set_output(hit=True)
                 if http_response is not None:
                     http_response.headers["X-Cache"] = "HIT"
                 return cached
-        with trace_span(settings, "ask",
-                        {"question": payload.question}) as span:
-            try:
-                response = rag.ask(payload.question, searcher, settings,
-                                   top_k=payload.top_k)
-            except ProviderError as exc:
-                raise HTTPException(status_code=503, detail=str(exc)) from exc
-            result = {
-                "question": response.question,
-                "answer": response.answer,
-                "refused": response.refused,
-                "provider": response.provider,
-                "latency_ms": response.latency_ms,
-                "citations": [
-                    {"source": c.source, "chunk_id": c.chunk_id,
-                     "snippet": c.snippet}
-                    for c in response.citations
-                ],
-            }
-            if span is not None:
-                span.end(output={"refused": response.refused,
-                                 "provider": response.provider})
+        try:
+            response = rag.ask(payload.question, searcher, settings,
+                               top_k=payload.top_k)
+        except ProviderError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        result = {
+            "question": response.question,
+            "answer": response.answer,
+            "refused": response.refused,
+            "provider": response.provider,
+            "latency_ms": response.latency_ms,
+            "citations": [
+                {"source": c.source, "chunk_id": c.chunk_id,
+                 "snippet": c.snippet}
+                for c in response.citations
+            ],
+        }
         if answer_cache is not None:
             answer_cache.put(
                 payload.question, payload.top_k, result,

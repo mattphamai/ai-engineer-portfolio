@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 
 from app.retrieval.embeddings import Embedder, tokenize
 from app.retrieval.store import ChunkRecord, ChunkStore
+from app.tracing import start_span
 
 RRF_K = 60  # standard RRF constant
 
@@ -97,55 +98,74 @@ class HybridSearcher:
 
     def search(self, query: str, top_k: int = 5,
                candidate_pool: int = 20) -> list[SearchResult]:
-        chunks = self.store.all_chunks()
-        if not chunks:
-            return []
+        with start_span("retrieval.search",
+                        {"query": query[:200], "top_k": top_k}) as span:
+            chunks = self.store.all_chunks()
+            if not chunks:
+                span.set_output(corpus_chunks=0, returned=0)
+                return []
 
-        # --- vector leg ---
-        query_vec = self.embedder.embed([query])[0]
-        cosines = [_cosine(query_vec, c.embedding) for c in chunks]
-        vector_order = sorted(range(len(chunks)), key=lambda i: -cosines[i])
+            # --- vector leg ---
+            query_vec = self.embedder.embed([query])[0]
+            cosines = [_cosine(query_vec, c.embedding) for c in chunks]
+            vector_order = sorted(range(len(chunks)), key=lambda i: -cosines[i])
 
-        # --- keyword leg (BM25) ---
-        bm25 = BM25([c.text for c in chunks])
-        kw_scores = bm25.scores(query)
-        keyword_order = sorted(range(len(chunks)), key=lambda i: -kw_scores[i])
+            # --- keyword leg (BM25) ---
+            bm25 = BM25([c.text for c in chunks])
+            kw_scores = bm25.scores(query)
+            keyword_order = sorted(range(len(chunks)), key=lambda i: -kw_scores[i])
 
-        vector_rank = {idx: r + 1 for r, idx in enumerate(vector_order)}
-        keyword_rank = {idx: r + 1 for r, idx in enumerate(keyword_order)}
+            vector_rank = {idx: r + 1 for r, idx in enumerate(vector_order)}
+            keyword_rank = {idx: r + 1 for r, idx in enumerate(keyword_order)}
 
-        # --- RRF fusion (chunks with a 0 score on a leg still get its rank;
-        # ranks beyond the pool contribute nothing) ---
-        fused: dict[int, float] = {}
-        for idx in range(len(chunks)):
-            score = 0.0
-            if cosines[idx] > 0:
-                score += 1.0 / (RRF_K + vector_rank[idx])
-            if kw_scores[idx] > 0:
-                score += 1.0 / (RRF_K + keyword_rank[idx])
-            if score > 0:
-                fused[idx] = score
+            # --- RRF fusion (chunks with a 0 score on a leg still get its rank;
+            # ranks beyond the pool contribute nothing) ---
+            fused: dict[int, float] = {}
+            for idx in range(len(chunks)):
+                score = 0.0
+                if cosines[idx] > 0:
+                    score += 1.0 / (RRF_K + vector_rank[idx])
+                if kw_scores[idx] > 0:
+                    score += 1.0 / (RRF_K + keyword_rank[idx])
+                if score > 0:
+                    fused[idx] = score
 
-        # Fused score first; exact RRF ties break toward the chunk with the
-        # stronger raw vector similarity (the more topical match).
-        ranked = sorted(fused.items(), key=lambda kv: (-kv[1], -cosines[kv[0]]))
-        results = [
-            SearchResult(
-                chunk=chunks[idx],
-                score=score,
-                vector_rank=vector_rank[idx] if cosines[idx] > 0 else None,
-                keyword_rank=keyword_rank[idx] if kw_scores[idx] > 0 else None,
-                cosine=cosines[idx],
+            # Fused score first; exact RRF ties break toward the chunk with the
+            # stronger raw vector similarity (the more topical match).
+            ranked = sorted(fused.items(),
+                            key=lambda kv: (-kv[1], -cosines[kv[0]]))
+            results = [
+                SearchResult(
+                    chunk=chunks[idx],
+                    score=score,
+                    vector_rank=vector_rank[idx] if cosines[idx] > 0 else None,
+                    keyword_rank=keyword_rank[idx] if kw_scores[idx] > 0 else None,
+                    cosine=cosines[idx],
+                )
+                for idx, score in ranked[:candidate_pool]
+            ]
+
+            # --- optional cross-encoder rerank over the fused candidates ---
+            if self.rerank_enabled and results:
+                with start_span("retrieval.rerank", {
+                    "model": self.rerank_model,
+                    "candidates": len(results),
+                }) as rspan:
+                    reranker = self._load_reranker()
+                    new_scores = reranker.score(
+                        query, [r.chunk.text for r in results])
+                    for result, s in zip(results, new_scores):
+                        result.score = float(s)
+                    results.sort(key=lambda r: -r.score)
+                    rspan.set_output(top_score=round(results[0].score, 4))
+
+            top = results[:top_k]
+            span.set_output(
+                corpus_chunks=len(chunks),
+                candidates=len(results),
+                returned=len(top),
+                reranked=bool(self.rerank_enabled and results),
+                top_cosine=round(max((r.cosine for r in top), default=0.0), 4),
+                top_source=top[0].chunk.source if top else None,
             )
-            for idx, score in ranked[:candidate_pool]
-        ]
-
-        # --- optional cross-encoder rerank over the fused candidates ---
-        if self.rerank_enabled and results:
-            reranker = self._load_reranker()
-            new_scores = reranker.score(query, [r.chunk.text for r in results])
-            for result, s in zip(results, new_scores):
-                result.score = float(s)
-            results.sort(key=lambda r: -r.score)
-
-        return results[:top_k]
+            return top

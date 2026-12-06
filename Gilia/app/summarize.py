@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from app.config import Settings
 from app.providers.factory import generate_with_fallback
 from app.retrieval.store import ChunkStore
+from app.tracing import start_span
 
 _SYSTEM = (
     "You summarize support material. Keep facts, policies, numbers, and "
@@ -57,21 +58,29 @@ def _summarize_once(settings: Settings, text: str,
 
 def summarize_text(settings: Settings, text: str,
                    subject: str = "document") -> SummaryResult:
-    sections = _split(text)
-    if len(sections) == 1:
-        summary, provider, latency = _summarize_once(settings, text, subject)
-        return SummaryResult(summary, provider, 1, latency)
-    partials: list[str] = []
-    provider: str | None = None
-    latency_total = 0
-    for section in sections:
-        part, provider, latency = _summarize_once(settings, section, subject)
-        partials.append(part)
-        latency_total += latency
-    summary, provider, latency = _summarize_once(
-        settings, "\n\n".join(partials), subject)
-    return SummaryResult(summary, provider, len(sections),
-                         latency_total + latency)
+    with start_span("summarize",
+                    {"subject": subject, "chars": len(text)},
+                    settings=settings) as span:
+        sections = _split(text)
+        if len(sections) == 1:
+            summary, provider, latency = _summarize_once(
+                settings, text, subject)
+            span.set_output(provider=provider, sections=1, latency_ms=latency)
+            return SummaryResult(summary, provider, 1, latency)
+        partials: list[str] = []
+        provider: str | None = None
+        latency_total = 0
+        for section in sections:
+            part, provider, latency = _summarize_once(
+                settings, section, subject)
+            partials.append(part)
+            latency_total += latency
+        summary, provider, latency = _summarize_once(
+            settings, "\n\n".join(partials), subject)
+        total_ms = latency_total + latency
+        span.set_output(provider=provider, sections=len(sections),
+                        latency_ms=total_ms)
+        return SummaryResult(summary, provider, len(sections), total_ms)
 
 
 def summarize_thread(settings: Settings,

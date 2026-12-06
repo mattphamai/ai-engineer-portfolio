@@ -18,6 +18,7 @@ from app.config import Settings
 from app.logging_config import get_logger
 from app.providers.base import ProviderError
 from app.providers.factory import generate_with_fallback
+from app.tracing import start_span
 
 log = get_logger(__name__)
 
@@ -46,28 +47,34 @@ def generate_structured(settings: Settings, prompt: str,
     model; after `max_attempts` the last error is raised as a
     StructuredOutputError.
     """
-    schema_json = json.dumps(schema.model_json_schema())
-    full_prompt = (
-        f"{prompt}\n\nRespond with a single JSON object matching this "
-        f"JSON schema — no prose, no markdown fences:\n{schema_json}"
-    )
-    attempt_prompt = full_prompt
-    last_error: Exception | None = None
-    for attempt in range(1, max_attempts + 1):
-        text, provider, _latency = generate_with_fallback(
-            settings, attempt_prompt, system=system)
-        try:
-            data = json.loads(_extract_json(text))
-            return schema.model_validate(data), provider
-        except (ValueError, ValidationError) as exc:
-            last_error = exc
-            log.warning(
-                "structured output failed validation (attempt %d/%d, "
-                "provider=%s): %s", attempt, max_attempts, provider, exc)
-            attempt_prompt = (
-                f"{full_prompt}\n\nYour previous answer was not valid: "
-                f"{exc}\nReturn ONLY the JSON object."
-            )
-    raise StructuredOutputError(
-        f"Model did not produce valid {schema.__name__} output after "
-        f"{max_attempts} attempts: {last_error}")
+    with start_span("structured.generate", {
+        "schema": schema.__name__,
+        "max_attempts": max_attempts,
+    }, settings=settings) as span:
+        schema_json = json.dumps(schema.model_json_schema())
+        full_prompt = (
+            f"{prompt}\n\nRespond with a single JSON object matching this "
+            f"JSON schema — no prose, no markdown fences:\n{schema_json}"
+        )
+        attempt_prompt = full_prompt
+        last_error: Exception | None = None
+        for attempt in range(1, max_attempts + 1):
+            text, provider, _latency = generate_with_fallback(
+                settings, attempt_prompt, system=system)
+            try:
+                data = json.loads(_extract_json(text))
+                validated = schema.model_validate(data)
+                span.set_output(provider=provider, attempts=attempt)
+                return validated, provider
+            except (ValueError, ValidationError) as exc:
+                last_error = exc
+                log.warning(
+                    "structured output failed validation (attempt %d/%d, "
+                    "provider=%s): %s", attempt, max_attempts, provider, exc)
+                attempt_prompt = (
+                    f"{full_prompt}\n\nYour previous answer was not valid: "
+                    f"{exc}\nReturn ONLY the JSON object."
+                )
+        raise StructuredOutputError(
+            f"Model did not produce valid {schema.__name__} output after "
+            f"{max_attempts} attempts: {last_error}")

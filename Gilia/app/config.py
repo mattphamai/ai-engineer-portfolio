@@ -70,7 +70,9 @@ class Settings:
     cache_max_entries: int = 256
     semantic_cache_threshold: float = 0.95
 
-    # Tracing (M5) — Langfuse free tier; off unless both keys are set
+    # Tracing — built-in ring buffer (on by default) + optional Langfuse sink
+    trace_enabled: bool = True
+    trace_max_entries: int = 200
     langfuse_public_key: str = ""
     langfuse_secret_key: str = ""
     langfuse_host: str = "https://cloud.langfuse.com"
@@ -129,6 +131,8 @@ class Settings:
             semantic_cache_threshold=_env_float(
                 "SEMANTIC_CACHE_THRESHOLD", 0.95
             ),
+            trace_enabled=_env_bool("TRACE_ENABLED", True),
+            trace_max_entries=_env_int("TRACE_MAX_ENTRIES", 200),
             langfuse_public_key=_env("LANGFUSE_PUBLIC_KEY"),
             langfuse_secret_key=_env("LANGFUSE_SECRET_KEY"),
             langfuse_host=_env("LANGFUSE_HOST", "https://cloud.langfuse.com"),
