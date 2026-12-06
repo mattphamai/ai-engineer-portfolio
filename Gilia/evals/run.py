@@ -40,6 +40,7 @@ from app.retrieval.embeddings import FakeEmbedder, get_embedder  # noqa: E402
 from app.retrieval.search import HybridSearcher  # noqa: E402
 from app.retrieval.store import InMemoryStore, PostgresStore  # noqa: E402
 from evals.metrics import keyword_faithfulness, recall_at_k, reciprocal_rank  # noqa: E402
+from evals.storage import EvalRunStore  # noqa: E402
 
 THRESHOLDS = {"recall@5": 0.90, "mrr": 0.70}
 TOP_K = 5
@@ -80,6 +81,10 @@ def main() -> int:
                              "(ollama | gemini | groq | fake), no fallbacks")
     parser.add_argument("--out", default="",
                         help="Write the run's results as JSON to this path")
+    parser.add_argument("--save", action="store_true",
+                        help="Also save the run into the eval store "
+                             "(evals/history/, or GILIA_EVAL_DIR) so it "
+                             "can be reviewed later via GET /evals")
     args = parser.parse_args()
 
     settings = Settings.from_env()
@@ -203,27 +208,33 @@ def main() -> int:
         print(f"Answer latency ({eval_settings.llm_provider}): "
               f"avg {avg_latency} ms over {len(latencies)} answers")
 
+    ok = avg_recall >= THRESHOLDS["recall@5"] and avg_rr >= THRESHOLDS["mrr"]
+    payload = {
+        "provider": eval_settings.llm_provider,
+        "judge_provider": judge_settings.llm_provider,
+        "real_store": bool(args.real),
+        "store": type(store).__name__,
+        "embedder": type(embedder).__name__,
+        "golden": Path(args.golden).name,
+        "kb": Path(args.kb).name,
+        "n": n,
+        "recall@5": round(avg_recall, 3),
+        "mrr": round(avg_rr, 3),
+        "faithfulness_keywords": round(avg_faith, 3),
+        "judge_faithfulness": (round(totals["judge"] / judge_count, 3)
+                               if judge_count else None),
+        "avg_latency_ms": avg_latency,
+        "gate_pass": ok,
+        "items": items_out,
+    }
     if args.out:
-        payload = {
-            "provider": eval_settings.llm_provider,
-            "judge_provider": judge_settings.llm_provider,
-            "real_store": bool(args.real),
-            "store": type(store).__name__,
-            "embedder": type(embedder).__name__,
-            "n": n,
-            "recall@5": round(avg_recall, 3),
-            "mrr": round(avg_rr, 3),
-            "faithfulness_keywords": round(avg_faith, 3),
-            "judge_faithfulness": (round(totals["judge"] / judge_count, 3)
-                                   if judge_count else None),
-            "avg_latency_ms": avg_latency,
-            "items": items_out,
-        }
         Path(args.out).write_text(json.dumps(payload, indent=2),
                                   encoding="utf-8")
         print(f"Results written to {args.out}")
-
-    ok = avg_recall >= THRESHOLDS["recall@5"] and avg_rr >= THRESHOLDS["mrr"]
+    if args.save:
+        run_id = EvalRunStore.from_env().save(payload)
+        print(f"Run saved to the eval store as {run_id} "
+              f"(review it at GET /evals or /evals/dashboard)")
     print(f"Regression gate (recall@5 >= {THRESHOLDS['recall@5']}, "
           f"MRR >= {THRESHOLDS['mrr']}): {'PASS' if ok else 'FAIL'}")
     return 0 if ok else 1

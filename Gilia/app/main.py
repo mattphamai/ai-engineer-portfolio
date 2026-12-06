@@ -17,6 +17,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 from app import rag, summarize
@@ -191,6 +192,34 @@ def create_app(settings: Settings | None = None,
             "tokens_used": used,
             "cooldown_seconds": settings.router_cooldown_seconds,
         }
+
+    @app.get("/evals")
+    def eval_runs() -> dict:
+        """Stored eval runs, newest first — the review side of the
+        eval harness. Runs land here via `python -m evals.run --save`."""
+        from evals.storage import EvalRunStore
+        return {"runs": EvalRunStore.from_env().list()}
+
+    @app.get("/evals/dashboard", response_class=HTMLResponse)
+    def eval_dashboard() -> str:
+        """A small review page over the eval store: every run's
+        headline numbers and gate verdict, plus the newest run's
+        failing questions spelled out."""
+        from evals.storage import EvalRunStore, render_dashboard
+        store = EvalRunStore.from_env()
+        summaries = store.list()
+        latest = store.get(summaries[0]["run_id"]) if summaries else None
+        return render_dashboard(summaries, latest)
+
+    @app.get("/evals/{run_id}")
+    def eval_run(run_id: str) -> dict:
+        """One stored eval run in full, per-item rows included."""
+        from evals.storage import EvalRunStore
+        payload = EvalRunStore.from_env().get(run_id)
+        if payload is None:
+            raise HTTPException(status_code=404,
+                                detail=f"No eval run named '{run_id}'.")
+        return payload
 
     # ------------------------------------------------------------------
     @app.post("/ingest", dependencies=[Depends(require_key)])
