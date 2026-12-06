@@ -91,3 +91,13 @@ Every capability in Gilia exists to solve a concrete problem in governed AI oper
 **Why it is there:** Media, post-production, and broadcast teams make high-stakes clearance decisions from timecoded transcripts and rights manifests rather than markdown wikis. Preserving exact timecode windows and clip IDs during ingestion lets answers cite *where in the timeline* an embargo, lower-third disclosure, or territorial clip restriction applies.
 
 **Honest scope:** Ingestion indexes text sidecars (`.vtt`, `.srt`, `.json`, `.md`, `.html`) rather than running heavy video-frame decoding models, keeping ingestion instant and `$0` on CPU.
+
+---
+
+## Python SDK (`gilia_sdk/`)
+
+**What it does:** Wraps Gilia's HTTP surface in a small, typed Python client (`GiliaClient`) built on `httpx` with zero additional dependencies. Callers get dataclass results (`AskResult`, `TicketResult`, `ResearchReply`, `MultiAgentReply`) carrying structured citations, refusal flags, and `trace_id` headers, automatic `X-API-Key` / `X-Actor` / `X-Trace-Id` header propagation, safe `approve=False` defaults on every ticket method, and typed exceptions (`GiliaAuthError`, `GiliaPermissionError`, `GiliaNotFoundError`, `GiliaAPIError`) across RAG, domain packs, research, multi-agent, voice, traces, and audit verification.
+
+**Why it is there:** Internal services, notebooks, and orchestrators calling a governed platform shouldn't hand-assemble raw headers or forget to check `refused` and `X-Trace-Id` on every dict. A thin SDK gives callers autocomplete, safe defaults, and typed failure handling.
+
+**Honest scope:** Synchronous `httpx.Client` wrapper focused on clarity and zero extra dependencies; high-concurrency async callers can pass custom `httpx` transports or call the REST endpoints directly.
