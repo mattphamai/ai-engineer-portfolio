@@ -81,3 +81,13 @@ Every capability in Gilia exists to solve a concrete problem in governed AI oper
 **Why it is there:** Voice bots fail high-stakes governance when they bypass retrieval thresholds for lower latency or read out unattributed prose. Routing voice turns through the same evidence gate and converting `[n]` markers into spoken document names preserves citation accountability in audio interfaces.
 
 **Honest scope:** The built-in zero-dependency WAV synthesizer generates a cadence-modulated tone waveform (`wave` stdlib) so audio framing, base64 streaming, and end-to-end tests work offline with zero downloads; natural neural speech in a browser UI pairs `spoken_answer` with native Web Speech `speechSynthesis` at `$0`.
+
+---
+
+## Media Pack & Timecoded Ingestion (`app/ingestion/loaders.py`, `data/packs/media/`)
+
+**What it does:** Extends Gilia's document ingestion layer beyond plain prose to parse timecoded WebVTT (`.vtt`) and SubRip (`.srt`) caption files plus structured JSON production manifests / cue sheets (`.json`), preserving `(start-end)` broadcast timecodes directly inside indexed chunks without colliding with `[n]` citation markers. On top of that loader, the `media` domain pack (`GET /packs`, `POST /packs/media/ask`, `POST /packs/media/tickets`) governs broadcast QC standards (EBU R128 / ATSC A/85 loudness, PSE flash limits), archival footage territorial windows, keynote captions, and Episode 104's cue-sheet manifest behind the scoped dry-run tool `media.publish_clearance_memo`.
+
+**Why it is there:** Media, post-production, and broadcast teams make high-stakes clearance decisions from timecoded transcripts and rights manifests rather than markdown wikis. Preserving exact timecode windows and clip IDs during ingestion lets answers cite *where in the timeline* an embargo, lower-third disclosure, or territorial clip restriction applies.
+
+**Honest scope:** Ingestion indexes text sidecars (`.vtt`, `.srt`, `.json`, `.md`, `.html`) rather than running heavy video-frame decoding models, keeping ingestion instant and `$0` on CPU.

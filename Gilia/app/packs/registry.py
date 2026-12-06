@@ -22,6 +22,7 @@ from app import rag
 from app.agent.agent import AgentResult
 from app.audit import AuditLog, sha256_text
 from app.config import Settings
+from app.ingestion.loaders import SUPPORTED_SUFFIXES
 from app.ingestion.pipeline import ingest_directory
 from app.providers.base import ProviderError
 from app.providers.factory import generate_with_fallback
@@ -246,6 +247,44 @@ PACK_SPECS: dict[str, DomainPackSpec] = {
             ],
             urgent_terms=("dmca", "takedown", "trailer", "dispute", "hold", "urgent"),
             default_category="catalog_general",
+        ),
+    ),
+    "media": DomainPackSpec(
+        name="media",
+        title="Media & Broadcast Production Operations",
+        domain="media_and_broadcast",
+        description=(
+            "Broadcast loudness and PSE QC standards, archival footage rights "
+            "windows, timecoded WebVTT/SRT interview transcripts, and JSON "
+            "production cue-sheet manifests."
+        ),
+        kb_dir=DATA_DIR / "packs" / "media",
+        min_cosine=0.20,
+        system_prompt=(
+            "You are Gilia Media & Broadcast Operations Assistant. Answer ONLY "
+            "from the approved broadcast QC specs, rights policies, timecoded "
+            "transcripts, and cue sheets provided, citing every factual claim "
+            "with [1], [2] and preserving timecode references when present. "
+            "Never declare fair use autonomously or clear unverified footage."
+        ),
+        categories=(
+            "broadcast_qc", "footage_rights", "transcript_editorial",
+            "cue_sheet_clearance", "media_general",
+        ),
+        action_tool_name="media.publish_clearance_memo",
+        action_tool_description=(
+            "Publish a broadcast clearance / QC sign-off memo for human "
+            "standards-and-practices approval (dry-run by default)."
+        ),
+        classify_fn=_keyword_classify(
+            [
+                ("broadcast_qc", ("lufs", "lkfs", "ebu", "atsc", "pse", "flashes", "caption", "cea-708")),
+                ("footage_rights", ("archival", "b-roll", "fair use", "territory", "festival", "license")),
+                ("transcript_editorial", ("keynote", "embargo", "november 15", "lower-third", "transcript")),
+                ("cue_sheet_clearance", ("cue sheet", "doc-104", "episode 104", "clip", "segment")),
+            ],
+            urgent_terms=("embargo", "expired", "pse", "violation", "broadcast", "urgent"),
+            default_category="media_general",
         ),
     ),
 }
@@ -564,7 +603,7 @@ class PackManager:
             else:
                 doc_files = (
                     sum(1 for p in spec.kb_dir.iterdir()
-                        if p.is_file() and p.suffix.lower() in {".md", ".txt", ".html"})
+                        if p.is_file() and p.suffix.lower() in SUPPORTED_SUFFIXES)
                     if spec.kb_dir.exists() else 0
                 )
                 out.append({

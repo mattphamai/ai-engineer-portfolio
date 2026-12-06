@@ -1,0 +1,24 @@
+{
+  "asset_id": "DOC-104-FINAL",
+  "title": "Episode 104 Production Cue Sheet and Footage Manifest",
+  "format": "ProRes 422 HQ 1080p23.976",
+  "rights_window": "2026-11-15 through 2031-11-14 (5-year SVOD + Linear)",
+  "territories": ["North America", "United Kingdom", "European Union"],
+  "restrictions": "Clip ARC-882 is cleared for North America and UK only; EU feed must substitute alternate B-roll ALT-882B.",
+  "segments": [
+    {
+      "timecode": "00:04:12-00:04:39",
+      "clip_id": "ARC-401",
+      "source_vendor": "National Harbor Archive",
+      "clearance_status": "Cleared Worldwide All-Media in perpetuity",
+      "description": "1998 container port aerial footage"
+    },
+    {
+      "timecode": "00:18:05-00:18:27",
+      "clip_id": "ARC-882",
+      "source_vendor": "Metro News Vault",
+      "clearance_status": "Cleared North America and UK only (5-year term); substitute ALT-882B required for European Union delivery",
+      "description": "2019 transit strike evening news broadcast excerpt"
+    }
+  ]
+}

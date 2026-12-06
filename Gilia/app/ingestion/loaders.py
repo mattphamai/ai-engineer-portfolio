@@ -7,12 +7,13 @@ collapsed, and exact-duplicate documents are dropped by content hash.
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
 
-SUPPORTED_SUFFIXES = {".md", ".txt", ".html", ".htm"}
+SUPPORTED_SUFFIXES = {".md", ".txt", ".html", ".htm", ".vtt", ".srt", ".json"}
 
 
 @dataclass
@@ -78,17 +79,116 @@ def _title_from(text: str, fallback: str) -> str:
     return fallback
 
 
+_TIMECODE_LINE_RE = re.compile(
+    r"^\s*(\d{2}:\d{2}:\d{2}|\d{2}:\d{2})[.,]\d{3}\s*-->\s*"
+    r"(\d{2}:\d{2}:\d{2}|\d{2}:\d{2})[.,]\d{3}.*$"
+)
+
+
+def captions_to_text(raw: str) -> str:
+    """Convert WebVTT (.vtt) or SubRip (.srt) captions into clean timecoded
+    prose. Timecodes use parentheses `(start-end)` so they never collide with
+    RAG `[1]` citation markers."""
+    lines = raw.replace("\r\n", "\n").replace("\r", "\n").splitlines()
+    cues: list[str] = []
+    current_tc: str | None = None
+    buf: list[str] = []
+
+    def _flush() -> None:
+        nonlocal buf, current_tc
+        if buf:
+            spoken = re.sub(r"<[^>]+>", "", " ".join(buf))
+            spoken = re.sub(r"\s+", " ", spoken).strip()
+            if spoken:
+                prefix = f"({current_tc}) " if current_tc else ""
+                cues.append(f"{prefix}{spoken}")
+        buf = []
+
+    for line in lines:
+        stripped = line.strip()
+        if not stripped:
+            _flush()
+            current_tc = None
+            continue
+        if stripped.upper().startswith("WEBVTT") or stripped.startswith("NOTE"):
+            continue
+        if stripped.isdigit() and current_tc is None:
+            continue
+        m = _TIMECODE_LINE_RE.match(stripped)
+        if m:
+            _flush()
+            current_tc = f"{m.group(1)}-{m.group(2)}"
+            continue
+        buf.append(stripped)
+    _flush()
+    return clean_text("\n\n".join(cues))
+
+
+def media_manifest_to_text(raw: str, fallback_title: str) -> tuple[str, str]:
+    """Render a JSON media asset / broadcast cue-sheet manifest into clean
+    searchable text while preserving timecodes, rights windows, and IDs."""
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError:
+        cleaned = clean_text(raw)
+        return _title_from(cleaned, fallback_title), cleaned
+
+    if not isinstance(data, dict):
+        cleaned = clean_text(json.dumps(data, ensure_ascii=False))
+        return fallback_title, cleaned
+
+    title = str(data.get("title") or data.get("asset_id") or fallback_title)
+    parts: list[str] = [title]
+    scalar_fields = (
+        ("asset_id", "Asset ID"),
+        ("format", "Format"),
+        ("rights_window", "Rights window"),
+        ("territories", "Territories"),
+        ("restrictions", "Restrictions"),
+        ("summary", "Summary"),
+    )
+    meta_lines: list[str] = []
+    for key, label in scalar_fields:
+        if key in data and data[key]:
+            val = data[key]
+            rendered = ", ".join(str(x) for x in val) if isinstance(val, list) else str(val)
+            meta_lines.append(f"{label}: {rendered}.")
+    if meta_lines:
+        parts.append(" ".join(meta_lines))
+
+    for seg in data.get("segments") or data.get("cues") or []:
+        if not isinstance(seg, dict):
+            continue
+        tc = seg.get("timecode") or seg.get("start") or ""
+        prefix = f"({tc}) " if tc else ""
+        pieces = [
+            f"{k}: {v}"
+            for k, v in seg.items()
+            if k not in {"timecode", "start"} and v not in (None, "")
+        ]
+        if pieces:
+            parts.append(f"{prefix}{'; '.join(pieces)}.")
+
+    return title[:120], clean_text("\n\n".join(parts))
+
+
 def load_file(path: Path) -> LoadedDocument:
     raw = path.read_text(encoding="utf-8", errors="replace")
-    if path.suffix.lower() in {".html", ".htm"}:
+    suffix = path.suffix.lower()
+    title_override: str | None = None
+    if suffix in {".html", ".htm"}:
         text = html_to_text(raw)
+    elif suffix in {".vtt", ".srt"}:
+        text = captions_to_text(raw)
+    elif suffix == ".json":
+        title_override, text = media_manifest_to_text(raw, path.stem)
     else:
         text = clean_text(raw)
     return LoadedDocument(
         source=path.name,
-        title=_title_from(text, path.stem),
+        title=title_override or _title_from(text, path.stem),
         text=text,
-        metadata={"path": str(path)},
+        metadata={"path": str(path), "format": suffix.lstrip(".")},
     )
 
 
