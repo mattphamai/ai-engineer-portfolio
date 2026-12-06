@@ -24,6 +24,7 @@ from app import rag, summarize
 from app.agent.agent import SupportAgent
 from app.agent.classify import classify_ticket
 from app.agent.classify_llm import classify_ticket_llm
+from app.agent.research import ResearchAgent
 from app.audit import AuditLog
 from app.cache import AnswerCache, ResponseCache
 from app.config import Settings
@@ -91,6 +92,17 @@ class TicketRequest(BaseModel):
     )
 
 
+class ResearchRequest(BaseModel):
+    question: str = Field(min_length=1)
+    pack: str | None = Field(
+        default=None,
+        description="Optional domain pack (hospital, banking, music); omit for default KB.",
+    )
+    max_subquestions: int = Field(default=4, ge=1, le=6)
+    planner: str = Field(default="rules", pattern="^(rules|llm)$")
+    actor: str = Field(default="")
+
+
 class PackTicketRequest(BaseModel):
     title: str
     body: str = ""
@@ -141,6 +153,9 @@ def create_app(settings: Settings | None = None,
     pack_manager = PackManager(
         settings=settings, embedder=embedder, audit_log=audit_log,
     )
+    research_agent = ResearchAgent(
+        searcher=searcher, settings=settings, audit_log=audit_log,
+    )
     if settings.agent_engine == "graph":
         from app.agent.graph_agent import LangGraphAgent
         agent = LangGraphAgent(
@@ -184,6 +199,7 @@ def create_app(settings: Settings | None = None,
     app.state.store = store
     app.state.searcher = searcher
     app.state.agent = agent
+    app.state.research_agent = research_agent
     app.state.audit_log = audit_log
     app.state.pack_manager = pack_manager
     app.state.answer_cache = answer_cache
@@ -605,6 +621,54 @@ def create_app(settings: Settings | None = None,
             "priority": priority,
             "classifier": "rules",
             "rationale": "",
+        }
+
+    # ------------------------------------------------------------------
+    @app.post("/agent/research", dependencies=[Depends(require_key)])
+    def run_research(
+        payload: ResearchRequest,
+        x_actor: str | None = Header(default=None),
+    ) -> dict:
+        """Decompose a multi-part question, retrieve per sub-question under
+        a read-only tool scope, synthesize with [n] citations, and list gaps."""
+        actor_id = (payload.actor or x_actor or "api").strip() or "api"
+        runner = research_agent
+        if payload.pack:
+            try:
+                pack_rt = pack_manager.get(payload.pack)
+            except KeyError as exc:
+                raise HTTPException(status_code=404, detail=str(exc)) from exc
+            runner = ResearchAgent(
+                searcher=pack_rt.searcher,
+                settings=settings,
+                audit_log=audit_log,
+                min_cosine=pack_rt.spec.min_cosine,
+                agent_name=f"research:{pack_rt.spec.name}",
+            )
+        try:
+            result = runner.run(
+                payload.question,
+                max_subquestions=payload.max_subquestions,
+                planner=payload.planner,
+                actor=actor_id,
+            )
+        except ProviderError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        return {
+            "question": result.question,
+            "pack": payload.pack,
+            "status": result.status,
+            "refused": result.refused,
+            "answer": result.answer,
+            "provider": result.provider,
+            "latency_ms": result.latency_ms,
+            "subquestions": [sq.to_dict() for sq in result.subquestions],
+            "gaps": result.gaps,
+            "citations": [
+                {"source": c.source, "chunk_id": c.chunk_id,
+                 "snippet": c.snippet}
+                for c in result.citations
+            ],
         }
 
     # ------------------------------------------------------------------

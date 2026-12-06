@@ -51,3 +51,13 @@ Every capability in Gilia exists to solve a concrete problem in governed AI oper
 **Why it is there:** A real governed agent platform proves its architecture when switching from SaaS support to hospital intake, Reg E banking disputes, or music sync licensing requires swapping a policy corpus and a tool policy — not rewriting the RAG pipeline, approval gate, or audit ledger.
 
 **Honest scope:** The domain corpora are concise reference SOPs written for realistic portfolio demonstration (HIPAA release windows, Reg E liability tiers, 24-bit/48 kHz stem and split-sheet rules), not legal or medical advice, and pack action tools stay in dry-run mode by default.
+
+---
+
+## Research Agent Mode (`app/agent/research.py`, `POST /agent/research`)
+
+**What it does:** Answers complex, multi-part questions by decomposing them into standalone sub-questions (`rules` splitter by default, or structured `llm` planner), running an independent hybrid search per sub-question through a strictly read-only `ScopedToolRunner` (`kb.search` only), pooling deduplicated evidence across distinct articles, synthesizing a cited brief (`[1]`, `[2]`), and explicitly listing any sub-questions that lacked sufficient evidence (`gaps`, `status="partial"` or `"refused"`). Works over both the default support KB and any domain pack (`"pack": "banking"` / `"hospital"` / `"music"`).
+
+**Why it is there:** Single-shot RAG embeds a three-part question into one blended query vector, where one long document can crowd out the second topic and missing evidence on the third topic gets glossed over. Research mode retrieves per sub-question so every covered topic gets its own citation and every uncovered topic is called out transparently instead of guessed.
+
+**Honest scope:** Research mode searches only the approved knowledge base loaded into Gilia — it never browses the open web, by design, so every citation stays traceable to a vetted internal document.
