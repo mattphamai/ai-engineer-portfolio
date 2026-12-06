@@ -438,3 +438,22 @@ class GiliaClient:
 
     def verify_audit(self) -> dict[str, Any]:
         return self._request("GET", "/audit/verify").json()
+
+    def zendesk_webhook(
+        self,
+        ticket: dict[str, Any],
+        *,
+        approve: bool = False,
+        public_reply: bool = False,
+        pack: str | None = None,
+    ) -> dict[str, Any]:
+        return self._request(
+            "POST",
+            "/adapters/zendesk/webhook",
+            json_body={
+                "ticket": ticket,
+                "approve": approve,
+                "public_reply": public_reply,
+                "pack": pack,
+            },
+        ).json()

@@ -89,6 +89,11 @@ class Settings:
     slack_bot_token: str = ""
     slack_channel: str = "#support"
     slack_dry_run: bool = True
+    zendesk_subdomain: str = ""
+    zendesk_email: str = ""
+    zendesk_api_token: str = ""
+    zendesk_webhook_secret: str = ""
+    zendesk_dry_run: bool = True
     agent_dry_run: bool = True
     agent_engine: str = "loop"  # loop (hand-rolled) | graph (LangGraph)
     agent_classifier: str = "rules"
@@ -152,6 +157,11 @@ class Settings:
             slack_bot_token=_env("SLACK_BOT_TOKEN"),
             slack_channel=_env("SLACK_CHANNEL", "#support"),
             slack_dry_run=_env_bool("SLACK_DRY_RUN", True),
+            zendesk_subdomain=_env("ZENDESK_SUBDOMAIN"),
+            zendesk_email=_env("ZENDESK_EMAIL"),
+            zendesk_api_token=_env("ZENDESK_API_TOKEN"),
+            zendesk_webhook_secret=_env("ZENDESK_WEBHOOK_SECRET"),
+            zendesk_dry_run=_env_bool("ZENDESK_DRY_RUN", True),
             agent_dry_run=_env_bool("AGENT_DRY_RUN", True),
             agent_engine=_env("AGENT_ENGINE", "loop").strip().lower(),
             agent_classifier=_env("AGENT_CLASSIFIER", "rules").strip().lower(),

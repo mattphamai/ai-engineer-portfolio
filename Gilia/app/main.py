@@ -29,6 +29,11 @@ from app.agent.research import ResearchAgent
 from app.audit import AuditLog
 from app.cache import AnswerCache, ResponseCache
 from app.config import Settings
+from app.connectors.zendesk import (
+    ZendeskAdapter,
+    ZendeskSignatureError,
+    verify_zendesk_signature,
+)
 from app.tracing import start_span, start_trace, trace_store, tracing_enabled
 from app.ingestion.pipeline import ingest_directory, ingest_texts
 from app.logging_config import get_logger, setup_logging
@@ -209,6 +214,12 @@ def create_app(settings: Settings | None = None,
         agent = SupportAgent(
             searcher=searcher, settings=settings, audit_log=audit_log,
         )
+    zendesk_adapter = ZendeskAdapter(
+        settings=settings,
+        support_agent=agent,
+        pack_manager=pack_manager,
+        audit_log=audit_log,
+    )
     require_key = make_api_key_dependency(settings)
     answer_cache = AnswerCache(
         ttl_seconds=settings.cache_ttl_seconds,
@@ -245,6 +256,7 @@ def create_app(settings: Settings | None = None,
     app.state.agent = agent
     app.state.research_agent = research_agent
     app.state.multi_coordinator = multi_coordinator
+    app.state.zendesk_adapter = zendesk_adapter
     app.state.audit_log = audit_log
     app.state.pack_manager = pack_manager
     app.state.answer_cache = answer_cache
@@ -856,6 +868,54 @@ def create_app(settings: Settings | None = None,
             "action": result.action,
             "steps": result.steps,
         }
+
+    # ------------------------------------------------------------------
+    @app.post("/adapters/zendesk/webhook", dependencies=[Depends(require_key)])
+    async def zendesk_webhook(
+        request: Request,
+        x_actor: str | None = Header(default=None),
+        x_zendesk_webhook_signature: str | None = Header(default=None),
+        x_zendesk_webhook_signature_timestamp: str | None = Header(default=None),
+    ) -> dict:
+        """Accept a Zendesk v2 ticket webhook payload, run Gilia's governed
+        draft/approval workflow, and stage or send a Zendesk ticket update."""
+        raw_body = await request.body()
+        try:
+            verify_zendesk_signature(
+                settings.zendesk_webhook_secret,
+                signature=x_zendesk_webhook_signature,
+                timestamp=x_zendesk_webhook_signature_timestamp,
+                raw_body=raw_body,
+            )
+        except ZendeskSignatureError as exc:
+            raise HTTPException(status_code=401, detail=str(exc)) from exc
+        try:
+            payload = await request.json()
+        except Exception as exc:
+            raise HTTPException(
+                status_code=422, detail=f"Invalid JSON body: {exc}"
+            ) from exc
+        if not isinstance(payload, dict):
+            raise HTTPException(
+                status_code=422, detail="Expected a JSON object payload."
+            )
+
+        actor_id = (
+            str(payload.get("actor") or x_actor or "zendesk-webhook").strip()
+            or "zendesk-webhook"
+        )
+        try:
+            return zendesk_adapter.handle_webhook(
+                payload,
+                approve=bool(payload.get("approve", False)),
+                public_reply=bool(payload.get("public_reply", False)),
+                pack=(str(payload["pack"]) if payload.get("pack") else None),
+                actor=actor_id,
+            )
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     return app
 

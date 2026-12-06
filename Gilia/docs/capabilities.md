@@ -101,3 +101,13 @@ Every capability in Gilia exists to solve a concrete problem in governed AI oper
 **Why it is there:** Internal services, notebooks, and orchestrators calling a governed platform shouldn't hand-assemble raw headers or forget to check `refused` and `X-Trace-Id` on every dict. A thin SDK gives callers autocomplete, safe defaults, and typed failure handling.
 
 **Honest scope:** Synchronous `httpx.Client` wrapper focused on clarity and zero extra dependencies; high-concurrency async callers can pass custom `httpx` transports or call the REST endpoints directly.
+
+---
+
+## Zendesk-Shaped Adapter (`app/connectors/zendesk.py`, `POST /adapters/zendesk/webhook`)
+
+**What it does:** Accepts standard Zendesk Support v2 ticket and webhook payloads (`{"ticket": {"id", "subject", "description", "priority", "tags", "requester"}}`), routes them through Gilia's governed support or domain-pack pipeline, and formats the response back as a Zendesk v2 ticket update (`status`, mapped `priority`, `gilia_*` tags, and `comment` with a cited source footer). Enforces three safety rules: (1) optional HMAC-SHA256 webhook signature verification (`ZENDESK_WEBHOOK_SECRET` over `timestamp + raw_body`); (2) **internal notes by default** (`comment.public = false`), allowing a customer-visible `public = true` reply only when `approve=true`, `public_reply=true`, and KB evidence cleared the refusal floor; and (3) **sticky dry-run** (`ZENDESK_DRY_RUN=true` unless subdomain, email, and API token are all set and dry-run is explicitly turned off).
+
+**Why it is there:** Real enterprise support teams live inside ticketing desks like Zendesk rather than custom chat windows, and posting an unreviewed AI draft directly as a public customer reply is the #1 operational risk. Staging cited drafts as private internal notes first fits human-in-the-loop operations naturally.
+
+**Honest scope:** Implements the Zendesk REST v2 ticket-comment update and webhook HMAC contract via `httpx` (proven offline against mocked HTTP and deterministic dry-run) rather than bundling a full Marketplace OAuth Zendesk sidebar app.
