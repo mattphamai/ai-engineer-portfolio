@@ -71,3 +71,13 @@ Every capability in Gilia exists to solve a concrete problem in governed AI oper
 **Why it is there:** Letting one agent retrieve, draft, grade itself, and fire external tools concentrates every failure mode in one step. Separating read-only research and deterministic compliance verification from the write-capable executor means an uncited or out-of-policy draft is vetoed (`blocked_by_compliance`) even if someone clicks approve.
 
 **Honest scope:** Specialists run sequentially in-process for deterministic governance and `$0` token overhead rather than spawning asynchronous peer chat loops that multiply latency and cost without adding safety.
+
+---
+
+## Voice Mode (`app/voice.py`, `POST /voice/ask`)
+
+**What it does:** Exposes Gilia's governed RAG and domain-pack pipeline over spoken audio and transcripts (`POST /voice/ask`) at `$0`. Server-side speech-to-text supports Groq's free-tier Whisper endpoint (`whisper-large-v3-turbo` via plain `httpx` when `GROQ_API_KEY` is set) plus an offline RIFF/WAV inspector for deterministic local testing or browser Web Speech transcripts. Every spoken query still passes through the exact same hybrid search, `min_cosine` refusal gate, `[n]` citation extractor, tracing, and audit log; `format_for_speech()` then strips raw markdown and bracket numbers into natural verbal attribution (*"According to refunds: ..."*) while returning a playable 16-bit 16 kHz mono WAV audio clip (`audio_wav_base64`) alongside the structured citations.
+
+**Why it is there:** Voice bots fail high-stakes governance when they bypass retrieval thresholds for lower latency or read out unattributed prose. Routing voice turns through the same evidence gate and converting `[n]` markers into spoken document names preserves citation accountability in audio interfaces.
+
+**Honest scope:** The built-in zero-dependency WAV synthesizer generates a cadence-modulated tone waveform (`wave` stdlib) so audio framing, base64 streaming, and end-to-end tests work offline with zero downloads; natural neural speech in a browser UI pairs `spoken_answer` with native Web Speech `speechSynthesis` at `$0`.

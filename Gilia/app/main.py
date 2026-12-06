@@ -40,6 +40,7 @@ from app.retrieval.search import HybridSearcher
 from app.retrieval.store import InMemoryStore, PostgresStore
 from app.security import make_api_key_dependency
 from app.tools import DEFAULT_AGENT_SCOPES, ToolPermissionError, policy_for_agent
+from app.voice import VoiceInputError, VoiceSession
 
 log = get_logger(__name__)
 
@@ -91,6 +92,27 @@ class TicketRequest(BaseModel):
         default=False,
         description="When approved, also post an update through slack.post_message.",
     )
+
+
+class VoiceAskRequest(BaseModel):
+    transcript: str | None = Field(
+        default=None,
+        description="Spoken question text (from client Web Speech or transcript).",
+    )
+    audio_wav_base64: str | None = Field(
+        default=None,
+        description="Base64-encoded RIFF/WAV audio when server-side STT should run.",
+    )
+    pack: str | None = Field(
+        default=None,
+        description="Optional domain pack (hospital, banking, music).",
+    )
+    top_k: int = Field(default=5, ge=1, le=25)
+    synthesize_audio: bool = Field(
+        default=True,
+        description="Include base64 16 kHz mono WAV audio output.",
+    )
+    actor: str = Field(default="")
 
 
 class MultiAgentRequest(BaseModel):
@@ -541,6 +563,66 @@ def create_app(settings: Settings | None = None,
             if response is not None:
                 response.headers["X-Cache"] = "MISS"
         return result
+
+    # ------------------------------------------------------------------
+    @app.post("/voice/ask", dependencies=[Depends(require_key)])
+    def voice_ask(
+        payload: VoiceAskRequest,
+        x_actor: str | None = Header(default=None),
+    ) -> dict:
+        """Governed voice turn: WAV/transcript -> RAG with refusal & [n]
+        citations -> spoken-citation formatter -> optional 16 kHz WAV TTS."""
+        actor_id = (payload.actor or x_actor or "api").strip() or "api"
+        target_searcher = searcher
+        sys_prompt = None
+        min_cos = None
+        agent_name = "voice"
+        if payload.pack:
+            try:
+                pack_rt = pack_manager.get(payload.pack)
+            except KeyError as exc:
+                raise HTTPException(status_code=404, detail=str(exc)) from exc
+            target_searcher = pack_rt.searcher
+            sys_prompt = pack_rt.spec.system_prompt
+            min_cos = pack_rt.spec.min_cosine
+            agent_name = f"voice:{pack_rt.spec.name}"
+        session = VoiceSession(
+            searcher=target_searcher,
+            settings=settings,
+            audit_log=audit_log,
+            system_prompt=sys_prompt,
+            min_cosine=min_cos,
+            agent_name=agent_name,
+        )
+        try:
+            turn = session.respond(
+                transcript=payload.transcript,
+                audio_wav_base64=payload.audio_wav_base64,
+                top_k=payload.top_k,
+                synthesize_audio=payload.synthesize_audio,
+                actor=actor_id,
+            )
+        except VoiceInputError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except ProviderError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        return {
+            "pack": payload.pack,
+            "transcript": turn.transcript,
+            "stt_provider": turn.stt_provider,
+            "answer": turn.written_answer,
+            "spoken_answer": turn.spoken_answer,
+            "refused": turn.refused,
+            "provider": turn.llm_provider,
+            "latency_ms": turn.latency_ms,
+            "citations": [
+                {"source": c.source, "chunk_id": c.chunk_id,
+                 "snippet": c.snippet}
+                for c in turn.citations
+            ],
+            "audio_wav_base64": turn.audio_wav_base64,
+            "audio_meta": turn.audio_meta,
+        }
 
     # ------------------------------------------------------------------
     @app.post("/ask", dependencies=[Depends(require_key)])
