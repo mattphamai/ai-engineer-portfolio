@@ -1,0 +1,48 @@
+# Gilia — full stack: Postgres+pgvector and the API.
+#   docker compose up --build
+# API on http://localhost:8000  (docs at /docs), DB on localhost:5432.
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: gilia
+      POSTGRES_PASSWORD: gilia
+      POSTGRES_DB: gilia
+    ports:
+      - "5432:5432"
+    volumes:
+      - gilia_pgdata:/var/lib/postgresql/data
+      # Enables the pgvector extension on first start (app/db.py also does
+      # this idempotently for non-Docker setups).
+      - ./db/init.sql:/docker-entrypoint-initdb.d/10-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gilia -d gilia"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgresql+psycopg://gilia:gilia@db:5432/gilia
+      LLM_PROVIDER: ${LLM_PROVIDER:-ollama}
+      LLM_FALLBACKS: ${LLM_FALLBACKS:-gemini,groq}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      OLLAMA_HOST: ${OLLAMA_HOST:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-gpt-oss:120b}
+      GILIA_API_KEY: ${GILIA_API_KEY:-}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      GITHUB_REPO: ${GITHUB_REPO:-}
+      AGENT_DRY_RUN: ${AGENT_DRY_RUN:-true}
+      AGENT_ENGINE: ${AGENT_ENGINE:-loop}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  gilia_pgdata:

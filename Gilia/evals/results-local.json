@@ -1,0 +1,855 @@
+{
+  "provider": "ollama",
+  "judge_provider": "gemini",
+  "real_store": true,
+  "store": "PostgresStore",
+  "embedder": "SentenceTransformerEmbedder",
+  "n": 40,
+  "recall@5": 1.0,
+  "mrr": 0.988,
+  "faithfulness_keywords": 0.437,
+  "judge_faithfulness": null,
+  "avg_latency_ms": 5644,
+  "items": [
+    {
+      "question": "How do I reset my password if I forgot it?",
+      "expected_sources": [
+        "password-reset.md"
+      ],
+      "retrieved_sources": [
+        "password-reset.md",
+        "password-reset.md",
+        "password-reset.md",
+        "delete-account.md",
+        "delete-account.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.6666666666666666,
+      "judge": null,
+      "refused": false,
+      "latency_ms": 46985,
+      "answer": "If you\u2019ve forgotten your password, you can reset it yourself in a few minutes:\n\n1. **Go to the sign\u2011in page** and click **Forgot password?**  \n2. **Enter the email address** linked to your account and click **Send reset link**.  \n3. **Open the email** titled \u201cReset your password\u201d and click the link inside (the link is valid for 60\u202fminutes).  \n4. **Choose a new password** \u2013 it must be at least 12 characters and include one uppercase letter, one lowercase letter, one number, and one symbol.  \n5. **Click Save**. This will also sign you out of all other devices automatically.  \n\nIf you don\u2019t see the reset email, check your spam/promotions folders, wait up to 10\u202fminutes (emails can be delayed), and verify you entered the correct address. If you signed up with Google or Apple, you\u2019ll need to reset the password through that provider instead\u30101\u3011.",
+      "error": ""
+    },
+    {
+      "question": "My password reset link expired, how long are reset links valid?",
+      "expected_sources": [
+        "password-reset.md"
+      ],
+      "retrieved_sources": [
+        "password-reset.md",
+        "password-reset.md",
+        "password-reset.md",
+        "delete-account.md",
+        "refunds.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": false,
+      "latency_ms": 3536,
+      "answer": "Password\u2011reset links are only good for one hour \u2013 they expire after 60\u202fminutes\u202f[2].",
+      "error": ""
+    },
+    {
+      "question": "My account is locked after too many failed sign in attempts, what do I do?",
+      "expected_sources": [
+        "password-reset.md"
+      ],
+      "retrieved_sources": [
+        "password-reset.md",
+        "password-reset.md",
+        "api-keys.md",
+        "delete-account.md",
+        "service-status-and-outages.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": false,
+      "latency_ms": 3893,
+      "answer": "If you\u2019ve hit the limit of failed sign\u2011ins, the account is automatically locked for\u202f30\u202fminutes. You can simply wait the half\u2011hour and then try again, or you can unlock it right away by completing a password reset\u202f\u2013 the reset will immediately clear the lock. \u30101\u3011",
+      "error": ""
+    },
+    {
+      "question": "Where can I download my invoices and receipts?",
+      "expected_sources": [
+        "billing-and-invoices.md"
+      ],
+      "retrieved_sources": [
+        "billing-and-invoices.md",
+        "billing-and-invoices.md",
+        "billing-and-invoices.md",
+        "delete-account.md",
+        "refunds.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 1.0,
+      "judge": null,
+      "refused": false,
+      "latency_ms": 4491,
+      "answer": "You can download each charge\u2019s PDF invoice and receipt from **Settings\u202f\u2192\u202fBilling\u202f\u2192\u202fInvoice history** in your account.\u202f[1]",
+      "error": ""
+    },
+    {
+      "question": "My payment failed, how long is the grace period before my account is downgraded?",
+      "expected_sources": [
+        "billing-and-invoices.md"
+      ],
+      "retrieved_sources": [
+        "billing-and-invoices.md",
+        "refunds.md",
+        "delete-account.md",
+        "refunds.md",
+        "plans-and-plan-changes.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.5,
+      "judge": null,
+      "refused": false,
+      "latency_ms": 4365,
+      "answer": "If a payment fails, your account gets a **14\u2011day grace period** during which all features continue to work. If the payment still isn\u2019t successful after those 14 days, the account is then downgraded to the Free plan. \u30101\u3011",
+      "error": ""
+    },
+    {
+      "question": "How do I update the credit card on my account?",
+      "expected_sources": [
+        "billing-and-invoices.md"
+      ],
+      "retrieved_sources": [
+        "billing-and-invoices.md",
+        "billing-and-invoices.md",
+        "password-reset.md",
+        "password-reset.md",
+        "delete-account.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 1.0,
+      "judge": null,
+      "refused": false,
+      "latency_ms": 3741,
+      "answer": "To change the card on file:\n\n1. Open **Settings \u2192 Billing \u2192 Payment method**.  \n2. Click **Replace card** and enter the new card information.  \n3. Click **Save**. The new card will be used for the next charge and become your default payment method\u30102\u2020L1-L3\u3011.",
+      "error": ""
+    },
+    {
+      "question": "Can I get a refund on my monthly plan and within how many days?",
+      "expected_sources": [
+        "refunds.md"
+      ],
+      "retrieved_sources": [
+        "refunds.md",
+        "refunds.md",
+        "service-status-and-outages.md",
+        "shipping-and-delivery.md",
+        "plans-and-plan-changes.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": false,
+      "latency_ms": 5527,
+      "answer": "Yes.\u202fMonthly subscriptions are eligible for a full refund if you request it within\u202f14\u202fdays of the original purchase or renewal, provided you haven\u2019t exceeded the fair\u2011use limits (over\u202f1,000\u202fAPI calls or\u202f100\u202fagent runs) during that period\u30101\u3011.",
+      "error": ""
+    },
+    {
+      "question": "How long do refunds take to appear on my statement?",
+      "expected_sources": [
+        "refunds.md"
+      ],
+      "retrieved_sources": [
+        "refunds.md",
+        "refunds.md",
+        "delete-account.md",
+        "shipping-and-delivery.md",
+        "shipping-and-delivery.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": false,
+      "latency_ms": 2903,
+      "answer": "Refunds are typically posted to your statement within\u202f5\u202fto\u202f10\u202fbusiness days, though the exact timing depends on your bank\u2019s processing schedule\u30101\u3011.",
+      "error": ""
+    },
+    {
+      "question": "How do I track my hardware order and delivery?",
+      "expected_sources": [
+        "shipping-and-delivery.md"
+      ],
+      "retrieved_sources": [
+        "shipping-and-delivery.md",
+        "shipping-and-delivery.md",
+        "shipping-and-delivery.md",
+        "service-status-and-outages.md",
+        "billing-and-invoices.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 1.0,
+      "judge": null,
+      "refused": false,
+      "latency_ms": 5182,
+      "answer": "When your hardware order ships, Gilia sends you an email that includes a tracking number and a link to the carrier\u2019s tracking page.\u202fThe tracking information may take up to 24\u202fhours to appear after the shipping label is created.\u202fYou can also view the tracking details at any time by going to **Store \u2192 Orders \u2192 Order details** in the Gilia store portal\u30101\u3011.",
+      "error": ""
+    },
+    {
+      "question": "My package says delivered but I never received it, what should I do?",
+      "expected_sources": [
+        "shipping-and-delivery.md"
+      ],
+      "retrieved_sources": [
+        "shipping-and-delivery.md",
+        "service-status-and-outages.md",
+        "service-status-and-outages.md",
+        "shipping-and-delivery.md",
+        "shipping-and-delivery.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.5,
+      "judge": null,
+      "refused": false,
+      "latency_ms": 4264,
+      "answer": "If the tracking shows the package as delivered but you can\u2019t find it, first check with any neighbors or your building\u2019s mail room, then wait one full business day in case the carrier marked it early.\u202fIf it\u2019s still missing after that, contact Gilia support so they can open a carrier investigation (which typically takes 5\u20138 business days)\u30101\u3011.",
+      "error": ""
+    },
+    {
+      "question": "How do I delete my account and is there a grace period to cancel deletion?",
+      "expected_sources": [
+        "delete-account.md"
+      ],
+      "retrieved_sources": [
+        "delete-account.md",
+        "delete-account.md",
+        "billing-and-invoices.md",
+        "delete-account.md",
+        "plans-and-plan-changes.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.5,
+      "judge": null,
+      "refused": false,
+      "latency_ms": 8273,
+      "answer": "To delete your account:\n\n1. **Prepare first** \u2013\u202fExport any data you want to keep (Settings\u202f\u2192\u202fPrivacy\u202f\u2192\u202fExport my data) and, if you own a team workspace, transfer ownership or delete the workspace. Cancel any paid subscription before proceeding\u30102\u2020L1-L7\u3011.  \n2. **Delete the account** \u2013\u202fGo to **Settings\u202f\u2192\u202fPrivacy\u202f\u2192\u202fDelete account**. Read the summary, type **DELETE** to confirm, enter your password (or confirm with your sign\u2011in provider), and click **Permanently delete my account**\u30101\u2020L1-L4\u3011.  \n3. **Confirmation** \u2013\u202fYou\u2019ll receive a confirmation email immediately.\n\n**Grace period:** After you submit the deletion request, there is a **14\u2011day grace period** during which you can cancel the deletion. Simply sign in and click **Cancel deletion** on the banner that appears. After the 14 days the deletion runs and cannot be undone\u30101\u2020L5-L9\u3011.",
+      "error": ""
+    },
+    {
+      "question": "What data do you keep after I delete my account?",
+      "expected_sources": [
+        "delete-account.md"
+      ],
+      "retrieved_sources": [
+        "delete-account.md",
+        "delete-account.md",
+        "billing-and-invoices.md",
+        "delete-account.md",
+        "plans-and-plan-changes.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.5,
+      "judge": null,
+      "refused": false,
+      "latency_ms": 7888,
+      "answer": "When you delete your account, almost everything you created is removed\u202f\u2014\u202fyour profile, documents, workspaces you own, support history and uploaded files are permanently deleted, and any backup copies are purged within about 90\u202fdays\u202f[1].  \n\nHowever, Gilia must retain certain records for legal reasons. After deletion they keep:\n\n* **Invoices and payment records** for\u202f7\u202fyears (tax and accounting requirements)  \n* **Abuse\u2011report records** for\u202f2\u202fyears  \n\nThese retained records are disconnected from your personal profile and are never used for marketing\u202f[4].",
+      "error": ""
+    },
+    {
+      "question": "How do I create an API key and is it shown again later?",
+      "expected_sources": [
+        "api-keys.md"
+      ],
+      "retrieved_sources": [
+        "api-keys.md",
+        "api-keys.md",
+        "api-keys.md",
+        "service-status-and-outages.md",
+        "password-reset.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.5,
+      "judge": null,
+      "refused": false,
+      "latency_ms": 5784,
+      "answer": "To create an API key:\n\n1.\u202fSign in as an account admin and go to **Settings \u2192 Developers \u2192 API keys**.  \n2.\u202fClick **Create key**, give the key a descriptive name and select the scopes it needs.  \n3.\u202fClick **Create**. The full key is displayed **once only**\u2014you must copy it to a password manager or secret store immediately, because Gilia stores only a hashed version and cannot show the key again later\u30101\u2020L1-L9\u3011\u30101\u2020L10-L13\u3011.",
+      "error": ""
+    },
+    {
+      "question": "My API key was leaked, what should I do?",
+      "expected_sources": [
+        "api-keys.md"
+      ],
+      "retrieved_sources": [
+        "api-keys.md",
+        "api-keys.md",
+        "api-keys.md",
+        "service-status-and-outages.md",
+        "service-status-and-outages.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.5,
+      "judge": null,
+      "refused": false,
+      "latency_ms": 6586,
+      "answer": "If you suspect that an API key has been exposed, you should **revoke it right away** in **Settings\u202f\u2192\u202fDevelopers\u202f\u2192\u202fAPI keys**, then generate a new key to replace it. After revoking, review the **API activity** log (Settings\u202f\u2192\u202fDevelopers\u202f\u2192\u202fAPI activity) for any requests you don\u2019t recognize. If you see activity you can\u2019t explain, contact Gilia support so they can investigate a possible compromise\u30101\u3011.",
+      "error": ""
+    },
+    {
+      "question": "Is there an outage right now and where can I check the service status?",
+      "expected_sources": [
+        "service-status-and-outages.md"
+      ],
+      "retrieved_sources": [
+        "service-status-and-outages.md",
+        "service-status-and-outages.md",
+        "refunds.md",
+        "service-status-and-outages.md",
+        "refunds.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 1.0,
+      "judge": null,
+      "refused": false,
+      "latency_ms": 4629,
+      "answer": "You can see whether there is an outage right now by visiting the live status page at **status.gilia.example.com**.\u202fThat page shows the current state of the API, web app, agent service, and email delivery, as well as a history of incidents for the past 90\u202fdays. If your issue appears there, it\u2019s a known outage on our side; otherwise the service is operational.\u202f[1][2]",
+      "error": ""
+    },
+    {
+      "question": "What happens when I upgrade my plan mid month, am I charged right away?",
+      "expected_sources": [
+        "plans-and-plan-changes.md"
+      ],
+      "retrieved_sources": [
+        "plans-and-plan-changes.md",
+        "plans-and-plan-changes.md",
+        "billing-and-invoices.md",
+        "billing-and-invoices.md",
+        "plans-and-plan-changes.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.5,
+      "judge": null,
+      "refused": false,
+      "latency_ms": 5844,
+      "answer": "When you upgrade in the middle of a month the change is applied right away.\u202fYou\u2019re billed a prorated charge for the remainder of the current billing period (e.g., roughly half the price difference if you upgrade halfway through the month), and the new plan\u2019s features become available as soon as the payment succeeds\u30101\u3011.",
+      "error": ""
+    },
+    {
+      "question": "What are the password requirements when I choose a new password?",
+      "expected_sources": [
+        "password-reset.md"
+      ],
+      "retrieved_sources": [
+        "password-reset.md",
+        "password-reset.md",
+        "api-keys.md",
+        "password-reset.md",
+        "delete-account.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.6666666666666666,
+      "judge": null,
+      "refused": false,
+      "latency_ms": 3671,
+      "answer": "When you set a new password, it must be at least\u202f12\u202fcharacters long and contain\u202fone uppercase letter, one lowercase letter, one number, and one symbol\u202f[1].",
+      "error": ""
+    },
+    {
+      "question": "I requested several password reset links, which one works?",
+      "expected_sources": [
+        "password-reset.md"
+      ],
+      "retrieved_sources": [
+        "password-reset.md",
+        "password-reset.md",
+        "password-reset.md",
+        "delete-account.md",
+        "billing-and-invoices.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": false,
+      "latency_ms": 3558,
+      "answer": "Only the most recent reset link is valid\u202f\u2013 if you request multiple links, the newest one is the only one that will work.\u202f[1]",
+      "error": ""
+    },
+    {
+      "question": "I never got my password reset email, how long should I wait and where should I look?",
+      "expected_sources": [
+        "password-reset.md"
+      ],
+      "retrieved_sources": [
+        "password-reset.md",
+        "password-reset.md",
+        "password-reset.md",
+        "delete-account.md",
+        "refunds.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.5,
+      "judge": null,
+      "refused": false,
+      "latency_ms": 4968,
+      "answer": "If you haven\u2019t received the reset email, first check your spam or promotions folders. The email can also be delayed, so wait up to\u202f10\u202fminutes before trying again.\u202f[3]",
+      "error": ""
+    },
+    {
+      "question": "Which cards do you accept and can I pay with a prepaid card on an annual plan?",
+      "expected_sources": [
+        "billing-and-invoices.md"
+      ],
+      "retrieved_sources": [
+        "billing-and-invoices.md",
+        "billing-and-invoices.md",
+        "refunds.md",
+        "shipping-and-delivery.md",
+        "plans-and-plan-changes.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.8,
+      "judge": null,
+      "refused": false,
+      "latency_ms": 4057,
+      "answer": "We accept Visa,\u202fMastercard,\u202fAmerican\u202fExpress, and\u202fDiscover.\u202fPrepaid cards cannot be used for annual plans.\u202f[1]",
+      "error": ""
+    },
+    {
+      "question": "My payment failed, how many times will you retry my card and on which days?",
+      "expected_sources": [
+        "billing-and-invoices.md"
+      ],
+      "retrieved_sources": [
+        "billing-and-invoices.md",
+        "refunds.md",
+        "billing-and-invoices.md",
+        "password-reset.md",
+        "refunds.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": false,
+      "latency_ms": 4496,
+      "answer": "If a payment fails, we\u2019ll try the card three more times\u202f\u2014\u202fonce after\u202f1\u202fday, again after\u202f3\u202fdays, and a final attempt after\u202f7\u202fdays\u202f\u30101\u3011.",
+      "error": ""
+    },
+    {
+      "question": "Can I add a VAT ID to my invoices and will it apply to old invoices?",
+      "expected_sources": [
+        "billing-and-invoices.md"
+      ],
+      "retrieved_sources": [
+        "billing-and-invoices.md",
+        "billing-and-invoices.md",
+        "billing-and-invoices.md",
+        "api-keys.md",
+        "plans-and-plan-changes.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 1.0,
+      "judge": null,
+      "refused": false,
+      "latency_ms": 4531,
+      "answer": "Yes\u2014you can add a VAT\u202fID (along with a company name and billing address) in **Settings\u202f\u2192\u202fBilling\u202f\u2192\u202fInvoice details**. The change only affects invoices that are issued after you make the edit; it cannot be applied retroactively to invoices that have already been generated\u30101\u3011.",
+      "error": ""
+    },
+    {
+      "question": "How long do I have to get a refund on an annual plan?",
+      "expected_sources": [
+        "refunds.md"
+      ],
+      "retrieved_sources": [
+        "refunds.md",
+        "refunds.md",
+        "billing-and-invoices.md",
+        "delete-account.md",
+        "billing-and-invoices.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": false,
+      "latency_ms": 3797,
+      "answer": "You can request a refund for an annual subscription within **30\u202fdays of the purchase or renewal**. After that period, refunds are only prorated under specific outage conditions. \u30101\u3011",
+      "error": ""
+    },
+    {
+      "question": "Can my refund be sent to a different card or to PayPal?",
+      "expected_sources": [
+        "refunds.md"
+      ],
+      "retrieved_sources": [
+        "refunds.md",
+        "billing-and-invoices.md",
+        "refunds.md",
+        "shipping-and-delivery.md",
+        "password-reset.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": false,
+      "latency_ms": 3746,
+      "answer": "No. Refunds are issued only to the original payment method you used for the purchase\u2014you cannot have a refund sent to a different card, PayPal, or a separate bank account.\u202f[1]",
+      "error": ""
+    },
+    {
+      "question": "What happens to my account if I dispute a charge with my bank instead of asking for a refund?",
+      "expected_sources": [
+        "refunds.md"
+      ],
+      "retrieved_sources": [
+        "refunds.md",
+        "refunds.md",
+        "billing-and-invoices.md",
+        "refunds.md",
+        "shipping-and-delivery.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": false,
+      "latency_ms": 5028,
+      "answer": "If you file a charge\u2011back with your bank instead of requesting a refund through us, we will pause your account while the dispute is investigated. That review typically takes about\u202f30\u201345\u202fdays. Contacting support for a refund is usually faster. \u30101\u3011",
+      "error": ""
+    },
+    {
+      "question": "How much is standard shipping and when is shipping free?",
+      "expected_sources": [
+        "shipping-and-delivery.md"
+      ],
+      "retrieved_sources": [
+        "shipping-and-delivery.md",
+        "shipping-and-delivery.md",
+        "plans-and-plan-changes.md",
+        "plans-and-plan-changes.md",
+        "service-status-and-outages.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.5,
+      "judge": null,
+      "refused": false,
+      "latency_ms": 3286,
+      "answer": "Standard shipping costs\u202f$6.95, but it\u2019s free on orders whose total exceeds\u202f$75\u202f[1].",
+      "error": ""
+    },
+    {
+      "question": "My hardware arrived damaged, what do I do and how long do I have?",
+      "expected_sources": [
+        "shipping-and-delivery.md"
+      ],
+      "retrieved_sources": [
+        "service-status-and-outages.md",
+        "shipping-and-delivery.md",
+        "shipping-and-delivery.md",
+        "service-status-and-outages.md",
+        "delete-account.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 0.5,
+      "faithfulness_keywords": 0.3333333333333333,
+      "judge": null,
+      "refused": false,
+      "latency_ms": 4371,
+      "answer": "If your hardware arrives damaged (or you receive the wrong item), you should contact Gilia support within\u202f30\u202fdays of delivery and include a photo of the damaged item and its packaging. Support will arrange a free replacement and will email you a prepaid return\u2011shipping label.\u202f[3]",
+      "error": ""
+    },
+    {
+      "question": "Can I return hardware after I opened it?",
+      "expected_sources": [
+        "shipping-and-delivery.md"
+      ],
+      "retrieved_sources": [
+        "shipping-and-delivery.md",
+        "shipping-and-delivery.md",
+        "refunds.md",
+        "password-reset.md",
+        "password-reset.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.5,
+      "judge": null,
+      "refused": false,
+      "latency_ms": 3400,
+      "answer": "Yes. Opened hardware may be returned within\u202f30\u202fdays, but a\u202f$15\u202frestocking fee will be applied\u30101\u3011.",
+      "error": ""
+    },
+    {
+      "question": "How do I export my data before deleting my account and how long does the export take?",
+      "expected_sources": [
+        "delete-account.md"
+      ],
+      "retrieved_sources": [
+        "delete-account.md",
+        "delete-account.md",
+        "delete-account.md",
+        "billing-and-invoices.md",
+        "password-reset.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.5,
+      "judge": null,
+      "refused": false,
+      "latency_ms": 4925,
+      "answer": "To export your data, go to **Settings\u202f\u2192\u202fPrivacy\u202f\u2192\u202fExport my data**. The system will email you a download link that includes your profile, workspaces and documents. For larger accounts the export process may take **up to 24\u202fhours** before the link is sent\u30101\u3011.",
+      "error": ""
+    },
+    {
+      "question": "I own a team workspace, what must I do before I can delete my personal account?",
+      "expected_sources": [
+        "delete-account.md"
+      ],
+      "retrieved_sources": [
+        "delete-account.md",
+        "delete-account.md",
+        "plans-and-plan-changes.md",
+        "delete-account.md",
+        "password-reset.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 1.0,
+      "judge": null,
+      "refused": false,
+      "latency_ms": 3468,
+      "answer": "Before you can delete your personal account, you need to either transfer ownership of any team workspace you own to another admin\u202for delete the workspace entirely.\u202f[1][2]",
+      "error": ""
+    },
+    {
+      "question": "After I delete my account, how long until backups of my data are purged?",
+      "expected_sources": [
+        "delete-account.md"
+      ],
+      "retrieved_sources": [
+        "delete-account.md",
+        "delete-account.md",
+        "delete-account.md",
+        "refunds.md",
+        "plans-and-plan-changes.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.5,
+      "judge": null,
+      "refused": false,
+      "latency_ms": 3658,
+      "answer": "Backups that contain your data are removed within\u202f90\u202fdays after the account is deleted\u30101\u2020L9-L11\u3011\u30103\u2020L1-L3\u3011",
+      "error": ""
+    },
+    {
+      "question": "What is the API rate limit per key and what error do I get when I exceed it?",
+      "expected_sources": [
+        "api-keys.md"
+      ],
+      "retrieved_sources": [
+        "api-keys.md",
+        "api-keys.md",
+        "api-keys.md",
+        "service-status-and-outages.md",
+        "service-status-and-outages.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 1.0,
+      "judge": null,
+      "refused": false,
+      "latency_ms": 4379,
+      "answer": "The API allows **600 requests per minute for each key**. If you go over that limit the API responds with a **`429 Too Many Requests`** error (including a `Retry\u2011After` header)\u202f[1].",
+      "error": ""
+    },
+    {
+      "question": "How often should I rotate my production API keys?",
+      "expected_sources": [
+        "api-keys.md"
+      ],
+      "retrieved_sources": [
+        "api-keys.md",
+        "api-keys.md",
+        "api-keys.md",
+        "delete-account.md",
+        "service-status-and-outages.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": false,
+      "latency_ms": 3091,
+      "answer": "You should rotate production API keys about every\u202f90\u202fdays\u202f[1].",
+      "error": ""
+    },
+    {
+      "question": "Do test API keys cost money and what prefix do they have?",
+      "expected_sources": [
+        "api-keys.md"
+      ],
+      "retrieved_sources": [
+        "api-keys.md",
+        "api-keys.md",
+        "api-keys.md",
+        "service-status-and-outages.md",
+        "shipping-and-delivery.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.5,
+      "judge": null,
+      "refused": false,
+      "latency_ms": 4478,
+      "answer": "Test API keys do not incur any charges, and they are identified by the prefix\u202f`rsv_test_`\u202f[1].",
+      "error": ""
+    },
+    {
+      "question": "What does degraded performance mean on the status page?",
+      "expected_sources": [
+        "service-status-and-outages.md"
+      ],
+      "retrieved_sources": [
+        "service-status-and-outages.md",
+        "service-status-and-outages.md",
+        "service-status-and-outages.md",
+        "plans-and-plan-changes.md",
+        "billing-and-invoices.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.5,
+      "judge": null,
+      "refused": false,
+      "latency_ms": 3213,
+      "answer": "Degraded performance on the status page means that the service is still working, but it\u2019s slower than normal or a minor feature is unreliable\u30102\u3011.",
+      "error": ""
+    },
+    {
+      "question": "What uptime commitment do paid plans get and how do I request a service credit?",
+      "expected_sources": [
+        "service-status-and-outages.md"
+      ],
+      "retrieved_sources": [
+        "service-status-and-outages.md",
+        "billing-and-invoices.md",
+        "refunds.md",
+        "service-status-and-outages.md",
+        "plans-and-plan-changes.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.5,
+      "judge": null,
+      "refused": false,
+      "latency_ms": 6871,
+      "answer": "Paid plans are covered by a **99.9\u202f% monthly uptime commitment** for both the API and the web app. If the service falls short of that target, you can request a service credit equal to **10\u202f% of your monthly fee for each full hour the commitment was missed**, up to a maximum of 100\u202f% of the monthly fee. Credits must be requested **within 30\u202fdays of the incident** by going to **Settings \u2192 Billing \u2192 Request service credit**\u30101\u3011.",
+      "error": ""
+    },
+    {
+      "question": "During a major outage, how often do you post updates?",
+      "expected_sources": [
+        "service-status-and-outages.md"
+      ],
+      "retrieved_sources": [
+        "service-status-and-outages.md",
+        "service-status-and-outages.md",
+        "refunds.md",
+        "service-status-and-outages.md",
+        "billing-and-invoices.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.5,
+      "judge": null,
+      "refused": false,
+      "latency_ms": 3717,
+      "answer": "During a major outage we post updates at least every\u202f60\u202fminutes. \u30101\u3011",
+      "error": ""
+    },
+    {
+      "question": "When does a downgrade take effect and do I keep my paid features until then?",
+      "expected_sources": [
+        "plans-and-plan-changes.md"
+      ],
+      "retrieved_sources": [
+        "plans-and-plan-changes.md",
+        "billing-and-invoices.md",
+        "plans-and-plan-changes.md",
+        "delete-account.md",
+        "service-status-and-outages.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": false,
+      "latency_ms": 6257,
+      "answer": "Downgrades don\u2019t happen right away \u2013 they become active only at the end of your current billing period.\u202fUntil that point you continue to have access to all of the paid features you\u2019re currently using, and you aren\u2019t charged the lower\u2011price plan early.\u202fIf you exceed the lower\u2011plan limits when the downgrade finally takes effect, your content will become read\u2011only until you upgrade again.\u202f[1]\u202f[3]",
+      "error": ""
+    },
+    {
+      "question": "What does the Free plan include?",
+      "expected_sources": [
+        "plans-and-plan-changes.md"
+      ],
+      "retrieved_sources": [
+        "plans-and-plan-changes.md",
+        "service-status-and-outages.md",
+        "plans-and-plan-changes.md",
+        "plans-and-plan-changes.md",
+        "billing-and-invoices.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": false,
+      "latency_ms": 3983,
+      "answer": "The Free plan provides:\n\n-\u202f1 user account  \n-\u202fUp to\u202f50\u202fdocuments  \n-\u202fCommunity\u2011only support  \n-\u202fA\u202f7\u2011day data history  \n\nThese are the features included with the Free tier\u202f[1].",
+      "error": ""
+    },
+    {
+      "question": "What happens to my data if I cancel my subscription?",
+      "expected_sources": [
+        "plans-and-plan-changes.md"
+      ],
+      "retrieved_sources": [
+        "plans-and-plan-changes.md",
+        "delete-account.md",
+        "delete-account.md",
+        "delete-account.md",
+        "plans-and-plan-changes.md"
+      ],
+      "recall@5": 1.0,
+      "rr": 1.0,
+      "faithfulness_keywords": 0.0,
+      "judge": null,
+      "refused": false,
+      "latency_ms": 4904,
+      "answer": "If you cancel your subscription, the account is downgraded to the Free plan at the end of the current billing period. Your data is **not deleted** \u2013 all of your documents remain in the workspace, but they become read\u2011only once you exceed the Free\u2011plan limits. You can resubscribe at any time, and full access to your data will be restored.\u202f[1]",
+      "error": ""
+    }
+  ]
+}

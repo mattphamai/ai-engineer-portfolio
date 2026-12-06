@@ -1,0 +1,74 @@
+# Postgres + pgvector for Gilia, mirroring docker-compose's db service.
+# The app enables the vector extension idempotently at startup
+# (app/db.py), so no init scripts are needed here.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: gilia-db
+  namespace: gilia
+type: Opaque
+stringData:
+  POSTGRES_USER: gilia
+  POSTGRES_PASSWORD: <redacted>
+  POSTGRES_DB: gilia
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: gilia-pgdata
+  namespace: gilia
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gilia-db
+  namespace: gilia
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: gilia-db
+  template:
+    metadata:
+      labels:
+        app: gilia-db
+    spec:
+      containers:
+        - name: db
+          image: pgvector/pgvector:pg17
+          ports:
+            - containerPort: 5432
+          envFrom:
+            - secretRef:
+                name: gilia-db
+          volumeMounts:
+            - name: pgdata
+              mountPath: /var/lib/postgresql/data
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "gilia", "-d", "gilia"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+      volumes:
+        - name: pgdata
+          persistentVolumeClaim:
+            claimName: gilia-pgdata
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gilia-db
+  namespace: gilia
+spec:
+  selector:
+    app: gilia-db
+  ports:
+    - port: 5432
+      targetPort: 5432

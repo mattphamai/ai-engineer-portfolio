@@ -1,0 +1,82 @@
+# The Gilia API. Self-contained by default (fake provider) so the
+# cluster answers offline; for a real engine, set LLM_PROVIDER in the
+# ConfigMap and put the matching key in the Secret, then re-apply.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gilia-app
+  namespace: gilia
+data:
+  LLM_PROVIDER: "fake"
+  LLM_FALLBACKS: ""
+  AGENT_DRY_RUN: "true"
+  AGENT_ENGINE: "loop"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: gilia-app
+  namespace: gilia
+type: Opaque
+stringData:
+  GEMINI_API_KEY: ""
+  GROQ_API_KEY: ""
+  AWS_ACCESS_KEY_ID: ""
+  AWS_SECRET_ACCESS_KEY: ""
+  AWS_SESSION_TOKEN: ""
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gilia-app
+  namespace: gilia
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gilia-app
+  template:
+    metadata:
+      labels:
+        app: gilia-app
+    spec:
+      containers:
+        - name: app
+          # Built locally and loaded into the cluster
+          # (docker build -t gilia-app:latest . && kind load docker-image).
+          image: gilia-app:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          env:
+            - name: DATABASE_URL
+              value: postgresql+psycopg://gilia:gilia@gilia-db:5432/gilia
+          envFrom:
+            - configMapRef:
+                name: gilia-app
+            - secretRef:
+                name: gilia-app
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 30
+            periodSeconds: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gilia-app
+  namespace: gilia
+spec:
+  selector:
+    app: gilia-app
+  ports:
+    - port: 80
+      targetPort: 8000
